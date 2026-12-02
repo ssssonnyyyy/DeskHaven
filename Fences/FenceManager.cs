@@ -1,0 +1,604 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Threading;
+using DeskHaven.Native;
+using DeskHaven.Sorting;
+using Microsoft.Win32;
+using static DeskHaven.Native.NativeMethods;
+
+namespace DeskHaven.Fences;
+
+/// <summary>
+/// Owns all fence windows and the layout. Keeps %USERPROFILE%\DeskHaven in sync with the fences:
+/// a folder there = a fence (new folder -> new fence, rename -> new title, delete -> fence removed, restorable).
+/// </summary>
+public sealed class FenceManager
+{
+    const int MaxRemembered = 15;
+
+    readonly LayoutStore _store = new();
+    readonly List<FenceWindow> _windows = new();
+    readonly DispatcherTimer _saveTimer;
+    LayoutFile _layout = new();
+    FileSystemWatcher? _rootWatcher;
+    SettingsWindow? _settingsWindow;
+    DesktopDragWatcher? _dragWatcher;
+
+    public static string Root =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "DeskHaven");
+
+    /// <summary>Folders of removed fences are parked here (hidden) instead of being deleted.</summary>
+    public static string ParkRoot => Path.Combine(Root, ".entfernt");
+
+    public GlobalSettings Settings => _layout.Settings;
+    public IReadOnlyList<FenceConfig> Removed => _layout.Removed;
+
+    public FenceManager()
+    {
+        _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+        _saveTimer.Tick += (_, _) => SaveNow();
+    }
+
+    public void Start()
+    {
+        _layout = _store.Load();
+        LegacyMigration.FixPaths(_layout);
+        L.SetLanguage(_layout.Settings.Language);
+        Directory.CreateDirectory(Root);
+
+        foreach (var c in _layout.Fences.ToList())
+        {
+            if (c.Tabs.Count == 0) { _layout.Fences.Remove(c); continue; }
+            Open(c);
+        }
+
+        bool firstRun = _layout.Fences.Count == 0 && !ManagedFolders().Any();
+        if (firstRun) Directory.CreateDirectory(Path.Combine(Root, L.T("Ablage")));
+
+        SyncRootFolders();
+        StartRootWatcher();
+        _dragWatcher = new DesktopDragWatcher(Dispatcher.CurrentDispatcher) { Enabled = Settings.DrawToCreate };
+        _dragWatcher.Drawn += r => CreateFence(null, null, r);
+        SaveSoon();
+    }
+
+    FenceWindow Open(FenceConfig config)
+    {
+        var w = new FenceWindow(this, config);
+        _windows.Add(w);
+        w.Show();
+        return w;
+    }
+
+    // ------------------------------------------------------------------ create / remove / restore
+
+    /// <summary>Creates a fence. Without a folder, a new one is created in the DeskHaven folder.</summary>
+    public void CreateFence(string? folder, string? title = null) => CreateFence(folder, title, null);
+
+    /// <summary>Same, optionally at a given rectangle (physical pixels), e.g. one drawn on the desktop.</summary>
+    internal void CreateFence(string? folder, string? title, RECT? bounds)
+    {
+        if (folder == null)
+        {
+            var name = UniqueName(Root, title ?? L.T("Neues DeskHaven"));
+            folder = Path.Combine(Root, name);
+            Directory.CreateDirectory(folder); // the root watcher sees it, but the fence below exists by then
+            title = name;
+        }
+        var config = new FenceConfig();
+        if (bounds is RECT b)
+        {
+            config.X = b.Left; config.Y = b.Top;
+            config.Width = b.Right - b.Left; config.Height = b.Bottom - b.Top;
+        }
+        config.Tabs.Add(new FenceTab { Title = title ?? Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)), Folder = folder });
+        _layout.Fences.Add(config);
+        Open(config);
+        SaveSoon();
+    }
+
+    /// <summary>A widget is a haven window without a folder; it shares design, docking and roll-up.</summary>
+    public void CreateWidget(string kind)
+    {
+        var config = new FenceConfig { Widget = kind };
+        config.Tabs.Add(new FenceTab { Title = L.T(kind == "Calendar" ? "Kalender" : "Medien") });
+        _layout.Fences.Add(config);
+        Open(config);
+        SaveSoon();
+    }
+
+    public void CreateFenceForPickedFolder()
+    {
+        var dlg = new OpenFolderDialog { Title = L.T("Ordner für das neue DeskHaven wählen") };
+        if (dlg.ShowDialog() == true) CreateFence(dlg.FolderName);
+    }
+
+    /// <summary>Removes a fence. Nothing is deleted: managed folders are parked, the fence goes to the "removed" list.</summary>
+    public void RemoveFence(FenceWindow w)
+    {
+        var c = w.Config;
+        w.CaptureBounds();
+        CloseWindow(w);
+        foreach (var t in c.Tabs) Park(t);
+        Remember(c);
+        SaveNow();
+    }
+
+    void CloseWindow(FenceWindow w)
+    {
+        _layout.Fences.Remove(w.Config);
+        _windows.Remove(w);
+        w.AllowClose();
+        w.Close();
+    }
+
+    void Park(FenceTab t)
+    {
+        if (!IsManaged(t.Folder) || !Directory.Exists(t.Folder)) return;
+        try
+        {
+            var park = Directory.CreateDirectory(ParkRoot);
+            park.Attributes |= FileAttributes.Hidden;
+            var target = Path.Combine(ParkRoot, UniqueName(ParkRoot, Path.GetFileName(t.Folder)));
+            Directory.Move(t.Folder, target);
+            t.Folder = target;
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex); // e.g. folder open in another program: it simply stays where it is
+        }
+    }
+
+    void Remember(FenceConfig c)
+    {
+        c.RemovedAt = DateTime.Now;
+        _layout.Removed.Insert(0, c);
+        while (_layout.Removed.Count > MaxRemembered) _layout.Removed.RemoveAt(_layout.Removed.Count - 1);
+    }
+
+    public void RestoreFromTray(FenceConfig c)
+    {
+        if (!c.IsWidget && !c.Tabs.Any(t => Directory.Exists(t.Folder)))
+        {
+            MessageBox.Show(
+                L.T("Der Ordner dieses DeskHavens existiert nicht mehr. Liegt er im Papierkorb, stelle ihn dort wieder her: Dann erscheint das DeskHaven automatisch wieder."), "DeskHaven", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        Restore(c);
+    }
+
+    void Restore(FenceConfig c)
+    {
+        _layout.Removed.Remove(c);
+        c.RemovedAt = null;
+        foreach (var t in c.Tabs)
+        {
+            if (!FileOps.IsSameOrInside(t.Folder, ParkRoot) || !Directory.Exists(t.Folder)) continue;
+            try
+            {
+                var target = Path.Combine(Root, UniqueName(Root, Path.GetFileName(t.Folder)));
+                Directory.Move(t.Folder, target);
+                t.Folder = target;
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex);
+            }
+        }
+        _layout.Fences.Add(c);
+        Open(c);
+        SaveSoon();
+    }
+
+    // ------------------------------------------------------------------ stacks (tabs)
+
+    public void MergeInto(FenceWindow source, FenceWindow target)
+    {
+        var tabs = source.Config.Tabs.ToList();
+        CloseWindow(source);
+        target.AddTabs(tabs);
+        SaveSoon();
+    }
+
+    public void DetachTab(FenceWindow w, int index)
+    {
+        if (w.Config.Tabs.Count < 2 || index < 0 || index >= w.Config.Tabs.Count) return;
+        var tab = w.Config.Tabs[index];
+        w.Config.Tabs.RemoveAt(index);
+        w.OnTabsChanged();
+
+        w.CaptureBounds();
+        var c = new FenceConfig
+        {
+            X = w.Config.X + w.Config.Width + 12,
+            Y = w.Config.Y,
+            Width = w.Config.Width,
+            Height = w.Config.Height,
+        };
+        c.CopyLookFrom(w.Config);
+        c.Tabs.Add(tab);
+        _layout.Fences.Add(c);
+        Open(c);
+        SaveSoon();
+    }
+
+    // ------------------------------------------------------------------ magnetic snapping and attached groups
+
+    /// <summary>All fences touching <paramref name="start"/> directly or through others (locked ones stay put).</summary>
+    public List<FenceWindow> GetAttachedGroup(FenceWindow start)
+    {
+        var rects = _windows.ToDictionary(w => w, w => w.GetRect());
+        var result = new List<FenceWindow>();
+        var seen = new HashSet<FenceWindow> { start };
+        var queue = new Queue<FenceWindow>();
+        queue.Enqueue(start);
+        while (queue.Count > 0)
+        {
+            var a = queue.Dequeue();
+            foreach (var b in _windows)
+            {
+                if (seen.Contains(b) || b.IsLocked || !Touching(rects[a], rects[b])) continue;
+                seen.Add(b);
+                result.Add(b);
+                queue.Enqueue(b);
+            }
+        }
+        return result;
+    }
+
+    static bool Touching(RECT a, RECT b, int tol = 3)
+    {
+        bool vOverlap = a.Top < b.Bottom && b.Top < a.Bottom;
+        bool hOverlap = a.Left < b.Right && b.Left < a.Right;
+        return (vOverlap && (Math.Abs(a.Right - b.Left) <= tol || Math.Abs(b.Right - a.Left) <= tol)) ||
+               (hOverlap && (Math.Abs(a.Bottom - b.Top) <= tol || Math.Abs(b.Bottom - a.Top) <= tol));
+    }
+
+    /// <summary>Correction that makes the proposed rectangle snap to nearby edges of other fences.</summary>
+    internal (int Dx, int Dy) Snap(RECT p, HashSet<FenceWindow> exclude, int th)
+    {
+        int bestDx = 0, bestX = th + 1, bestDy = 0, bestY = th + 1;
+        foreach (var w in _windows)
+        {
+            if (exclude.Contains(w)) continue;
+            var o = w.GetRect();
+            bool nearV = p.Top < o.Bottom + th && p.Bottom > o.Top - th;
+            bool nearH = p.Left < o.Right + th && p.Right > o.Left - th;
+            if (nearV)
+                foreach (var d in new[] { o.Right - p.Left, o.Left - p.Right, o.Left - p.Left, o.Right - p.Right })
+                    if (Math.Abs(d) < bestX) { bestX = Math.Abs(d); bestDx = d; }
+            if (nearH)
+                foreach (var d in new[] { o.Bottom - p.Top, o.Top - p.Bottom, o.Top - p.Top, o.Bottom - p.Bottom })
+                    if (Math.Abs(d) < bestY) { bestY = Math.Abs(d); bestDy = d; }
+        }
+        return (bestX <= th ? bestDx : 0, bestY <= th ? bestDy : 0);
+    }
+
+    /// <summary>Vertical and horizontal edge lines of all other fences (for snapping while resizing).</summary>
+    public (List<int> Xs, List<int> Ys) EdgeLines(FenceWindow except)
+    {
+        var xs = new List<int>();
+        var ys = new List<int>();
+        foreach (var w in _windows)
+        {
+            if (w == except) continue;
+            var r = w.GetRect();
+            xs.Add(r.Left); xs.Add(r.Right);
+            ys.Add(r.Top); ys.Add(r.Bottom);
+        }
+        return (xs, ys);
+    }
+
+    internal FenceWindow? FenceWithTitleAt(POINT p, FenceWindow except) =>
+        _windows.FirstOrDefault(w => w != except && !w.Config.IsWidget && w.TitleContains(p));
+
+    // ------------------------------------------------------------------ DeskHaven folder <-> fences
+
+    public bool IsManaged(string folder) =>
+        FileOps.PathsEqual(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder)), Root);
+
+    static bool IsHiddenDir(string dir)
+    {
+        if (Path.GetFileName(dir).StartsWith('.')) return true;
+        try { return (File.GetAttributes(dir) & (FileAttributes.Hidden | FileAttributes.System)) != 0; }
+        catch { return true; }
+    }
+
+    IEnumerable<string> ManagedFolders() =>
+        Directory.Exists(Root) ? Directory.EnumerateDirectories(Root).Where(d => !IsHiddenDir(d)) : Enumerable.Empty<string>();
+
+    internal bool IsReferenced(string folder) =>
+        _windows.Any(w => w.Config.Tabs.Any(t => FileOps.PathsEqual(t.Folder, folder)));
+
+    FenceConfig? FindRemoved(string folder) =>
+        _layout.Removed.FirstOrDefault(c => c.Tabs.Any(t => FileOps.PathsEqual(t.Folder, folder)));
+
+    /// <summary>Every visible folder in the DeskHaven folder gets a fence.</summary>
+    void SyncRootFolders()
+    {
+        foreach (var dir in ManagedFolders().ToList())
+            OnRootCreated(dir);
+    }
+
+    void StartRootWatcher()
+    {
+        _rootWatcher?.Dispose();
+        try
+        {
+            _rootWatcher = new FileSystemWatcher(Root) { IncludeSubdirectories = false, NotifyFilter = NotifyFilters.DirectoryName };
+            _rootWatcher.Created += (_, e) => Dispatch(() => OnRootCreated(e.FullPath));
+            _rootWatcher.Deleted += (_, e) => Dispatch(() => OnRootDeleted(e.FullPath));
+            _rootWatcher.Renamed += (_, e) => Dispatch(() => OnRootRenamed(e.OldFullPath, e.FullPath));
+            _rootWatcher.Error += (_, _) => Dispatch(() => { StartRootWatcher(); SyncRootFolders(); });
+            _rootWatcher.EnableRaisingEvents = true;
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex);
+        }
+    }
+
+    static void Dispatch(Action a) => Application.Current?.Dispatcher.BeginInvoke(a);
+
+    void OnRootCreated(string path)
+    {
+        if (!Directory.Exists(path) || IsHiddenDir(path) || IsReferenced(path)) return;
+        var removed = FindRemoved(path); // e.g. restored from the recycle bin
+        if (removed != null) Restore(removed);
+        else CreateFence(path);
+    }
+
+    void OnRootDeleted(string path)
+    {
+        if (Directory.Exists(path)) return;
+        foreach (var w in _windows.ToList())
+        {
+            var gone = w.Config.Tabs.Where(t => FileOps.PathsEqual(t.Folder, path)).ToList();
+            if (gone.Count == 0) continue;
+            w.CaptureBounds();
+            if (gone.Count == w.Config.Tabs.Count)
+            {
+                CloseWindow(w);
+                Remember(w.Config);
+                continue;
+            }
+            foreach (var t in gone)
+            {
+                w.Config.Tabs.Remove(t);
+                var c = new FenceConfig { X = w.Config.X, Y = w.Config.Y, Width = w.Config.Width, Height = w.Config.Height };
+                c.CopyLookFrom(w.Config);
+                c.Tabs.Add(t);
+                Remember(c);
+            }
+            w.OnTabsChanged();
+        }
+        SaveSoon();
+    }
+
+    void OnRootRenamed(string oldPath, string newPath)
+    {
+        bool any = false;
+        string oldName = Path.GetFileName(oldPath), newName = Path.GetFileName(newPath);
+        foreach (var w in _windows.ToList())
+        {
+            bool changed = false;
+            foreach (var t in w.Config.Tabs.Where(t => FileOps.PathsEqual(t.Folder, oldPath)))
+            {
+                t.Folder = newPath;
+                if (t.Title == oldName) t.Title = newName;
+                changed = true;
+            }
+            if (!changed) continue;
+            any = true;
+            if (IsHiddenDir(newPath)) OnRootDeleted(newPath); // hidden now: treat like gone
+            else w.OnTabsChanged();
+        }
+        foreach (var t in _layout.Removed.SelectMany(c => c.Tabs).Where(t => FileOps.PathsEqual(t.Folder, oldPath)))
+            t.Folder = newPath;
+
+        if (!any) OnRootCreated(newPath); // a folder that had no fence yet
+        SaveSoon();
+    }
+
+    /// <summary>Renames the tab's folder to match its new title, if it lives in the DeskHaven folder.</summary>
+    public bool RenameTabFolder(FenceTab tab, string oldTitle)
+    {
+        if (!IsManaged(tab.Folder) || !Directory.Exists(tab.Folder)) return false;
+        var name = string.Concat(tab.Title.Where(ch => Array.IndexOf(Path.GetInvalidFileNameChars(), ch) < 0)).Trim().TrimEnd('.');
+        if (name.Length == 0 || name.StartsWith('.')) return false;
+        var target = Path.Combine(Root, name);
+        if (FileOps.PathsEqual(target, tab.Folder) && Path.GetFileName(tab.Folder) == name) return false;
+        try
+        {
+            if (FileOps.PathsEqual(target, tab.Folder))
+            {
+                // Only the case differs: go through a temporary name.
+                var tmp = tab.Folder + ".umbenennen";
+                Directory.Move(tab.Folder, tmp);
+                Directory.Move(tmp, target);
+            }
+            else
+            {
+                if (Directory.Exists(target)) return false;
+                Directory.Move(tab.Folder, target);
+            }
+            tab.Folder = target;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex); // folder in use: keep the old folder name
+            return false;
+        }
+    }
+
+    internal static string UniqueName(string parent, string baseName)
+    {
+        var name = baseName;
+        for (int i = 2; Directory.Exists(Path.Combine(parent, name)); i++) name = $"{baseName} {i}";
+        return name;
+    }
+
+    // ------------------------------------------------------------------ settings, locking, saving
+
+    /// <summary>Switches the UI language; menus are built on demand, so only hints and the settings window need a redo.</summary>
+    public void SetLanguage(string lang)
+    {
+        Settings.Language = lang;
+        L.SetLanguage(lang);
+        foreach (var w in _windows) w.RefreshSoon();
+        SaveSoon();
+        if (_settingsWindow != null)
+        {
+            var old = _settingsWindow;
+            _settingsWindow = null;
+            old.Close();
+            OpenSettings();
+        }
+    }
+
+    public void ApplySettings()
+    {
+        foreach (var w in _windows) w.ApplyAppearance();
+        if (_dragWatcher != null) _dragWatcher.Enabled = Settings.DrawToCreate;
+        SaveSoon();
+    }
+
+    /// <summary>Removes per-fence look overrides, so every fence follows the settings again.</summary>
+    public void ResetOverrides()
+    {
+        foreach (var w in _windows)
+        {
+            w.Config.Style = null;
+            w.Config.Color = null;
+            w.Config.Opacity = null;
+            w.Config.IconSize = null;
+            w.Config.ShowLabels = null;
+            w.Config.TitleBottom = null;
+        }
+        ApplySettings();
+    }
+
+    public void OpenSettings()
+    {
+        if (_settingsWindow != null)
+        {
+            _settingsWindow.Activate();
+            return;
+        }
+        _settingsWindow = new SettingsWindow(this);
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
+    }
+
+    SortWizard? _sortWizard;
+
+    public void OpenSortWizard()
+    {
+        if (_sortWizard != null) { _sortWizard.Activate(); return; }
+        _sortWizard = new SortWizard(this);
+        _sortWizard.Closed += (_, _) => _sortWizard = null;
+        _sortWizard.Show();
+        _sortWizard.Activate();
+    }
+
+    // ------------------------------------------------------------------ used by the sort wizard
+
+    internal List<RECT> HavenRects() => _windows.Select(w => w.GetRect()).ToList();
+
+    /// <summary>Creates a haven with the given tabs (folders must exist) at a rectangle in physical pixels.</summary>
+    internal string CreateHaven(IReadOnlyList<FenceTab> tabs, RECT bounds)
+    {
+        var config = new FenceConfig
+        {
+            X = bounds.Left, Y = bounds.Top,
+            Width = bounds.Right - bounds.Left, Height = bounds.Bottom - bounds.Top,
+        };
+        config.Tabs.AddRange(tabs);
+        _layout.Fences.Add(config);
+        Open(config);
+        SaveSoon();
+        return config.Id;
+    }
+
+    /// <summary>
+    /// Undo of a sort run: closes and forgets a haven without parking it, but only while all its
+    /// folders are ones the run created and they are empty (nothing the user added gets lost).
+    /// </summary>
+    internal void DiscardHavenIfEmpty(string id, IReadOnlyCollection<string> createdFolders, IReadOnlyCollection<string> restoredFolders)
+    {
+        var w = _windows.FirstOrDefault(x => x.Config.Id == id);
+        if (w == null) return;
+        bool removable = w.Config.Tabs.All(t =>
+            // a folder that a put-back haven shows again: this one would just be a duplicate
+            restoredFolders.Any(f => FileOps.PathsEqual(f, t.Folder)) ||
+            (createdFolders.Any(f => FileOps.PathsEqual(f, t.Folder)) &&
+             (!Directory.Exists(t.Folder) || !Directory.EnumerateFileSystemEntries(t.Folder).Any())));
+        if (!removable) return;
+        CloseWindow(w);
+        SaveNow();
+    }
+
+    /// <summary>Havens whose folders all live in the DeskHaven folder (only those may be re-sorted).</summary>
+    internal List<(string Id, string Title, List<string> Folders)> ManagedHavens() =>
+        _windows.Where(w => w.Config.Tabs.Count > 0 && w.Config.Tabs.All(t => IsManaged(t.Folder) && Directory.Exists(t.Folder)))
+            .Select(w => (w.Config.Id, string.Join(" | ", w.Config.Tabs.Select(t => t.Title)), w.Config.Tabs.Select(t => t.Folder).ToList()))
+            .ToList();
+
+    /// <summary>Closes a haven for re-sorting; its folders and files stay where they are.</summary>
+    internal FenceConfig? TakeHaven(string id)
+    {
+        var w = _windows.FirstOrDefault(x => x.Config.Id == id);
+        if (w == null) return null;
+        w.CaptureBounds();
+        CloseWindow(w);
+        SaveSoon();
+        return w.Config;
+    }
+
+    /// <summary>Puts a haven config back exactly as given (replaces an open haven with the same id).</summary>
+    internal void PutBackHaven(FenceConfig config)
+    {
+        var existing = _windows.FirstOrDefault(x => x.Config.Id == config.Id);
+        if (existing != null) CloseWindow(existing);
+        _layout.Removed.RemoveAll(c => c.Id == config.Id);
+        _layout.Fences.Add(config);
+        Open(config);
+        SaveSoon();
+    }
+
+    internal void RefreshAll() { foreach (var w in _windows) w.RefreshSoon(); }
+
+    public bool AllLocked => _windows.Count > 0 && _windows.All(w => w.IsLocked);
+
+    public void SetAllLocked(bool locked)
+    {
+        foreach (var w in _windows) w.SetLocked(locked);
+    }
+
+    public void SaveSoon()
+    {
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
+
+    public void SaveNow()
+    {
+        _saveTimer.Stop();
+        foreach (var w in _windows) w.CaptureBounds();
+        try { _store.Save(_layout); }
+        catch (Exception ex) { Log.Error(ex); }
+    }
+
+    public void PrepareExit()
+    {
+        SaveNow();
+        _rootWatcher?.Dispose();
+        _dragWatcher?.Dispose();
+        foreach (var w in _windows) w.AllowClose();
+    }
+}

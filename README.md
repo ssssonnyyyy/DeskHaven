@@ -1,0 +1,28 @@
+# DeskHaven
+
+Desktop-Organizer für Windows 10/11: Havens bündeln Dateien und Verknüpfungen direkt auf dem Desktop.
+
+- Havens mit eigenem Ordner, Tabs, Andocken, Einklappen, Sperren
+- Vier Designs (Kantig, Abgerundet, Kristall, Bonbon), Farben und Deckkraft
+- Assistent zum automatischen Sortieren des Desktops
+- Widgets: Media-Player (Spotify, Browser, VLC …) und Kalender (iCal-Adresse, nur lesen)
+- Deutsch und Englisch
+
+## Installieren
+
+`DeskHaven-Setup-<Version>.exe` aus den Releases laden und ausführen. Keine Administratorrechte nötig, Autostart ist im Installer wählbar.
+Beim Deinstallieren bleiben Einstellungen und Dateien erhalten.
+
+## Selbst bauen
+
+Voraussetzungen: .NET 8 SDK, für den Installer zusätzlich Inno Setup 6.
+
+```powershell
+dotnet build
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File installer\build.ps1
+```
+
+Ein Tag wie `v0.1.0` baut den Installer auf GitHub und legt ein Release an.

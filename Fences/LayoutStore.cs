@@ -1,0 +1,166 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace DeskHaven.Fences;
+
+/// <summary>Defaults for all fences, edited in the settings window.</summary>
+public sealed class GlobalSettings
+{
+    public string Style { get; set; } = FenceLook.Abgerundet;
+    public string Color { get; set; } = "#161616";
+    public int Opacity { get; set; } = 72;
+    public int IconSize { get; set; } = 40;
+    public bool ShowLabels { get; set; } = true;
+    public bool TitleBottom { get; set; }
+    public bool DeleteProtection { get; set; } = true;
+    public bool SnapToFences { get; set; } = true;
+    public bool DockAtScreenEdge { get; set; } = true;
+    public bool DrawToCreate { get; set; } = true;
+    public bool Autostart { get; set; }
+
+    /// <summary>"" = follow Windows, "de", "en".</summary>
+    public string Language { get; set; } = "";
+}
+
+/// <summary>One folder shown in a fence. A fence with several tabs is a stack.</summary>
+public sealed class FenceTab
+{
+    public string Title { get; set; } = "DeskHaven";
+    public string Folder { get; set; } = "";
+    public string SortBy { get; set; } = "Name";
+}
+
+public sealed class FenceConfig
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public List<FenceTab> Tabs { get; set; } = new();
+    public int ActiveTab { get; set; }
+
+    /// <summary>"" = a haven showing a folder, "Media" = media player widget.</summary>
+    public string Widget { get; set; } = "";
+    [JsonIgnore]
+    public bool IsWidget => !string.IsNullOrEmpty(Widget);
+
+    /// <summary>Window rectangle in physical pixels, always the expanded size (0 width = not placed yet).</summary>
+    public int X { get; set; }
+    public int Y { get; set; }
+    public int Width { get; set; }
+    public int Height { get; set; }
+
+    public bool Locked { get; set; }
+    public bool Collapsed { get; set; }
+    /// <summary>"Left", "Top", "Right", "Bottom" or empty. Docked fences are rolled up.</summary>
+    public string Dock { get; set; } = "";
+    /// <summary>This fence never docks and rolls up at a screen edge.</summary>
+    public bool NoEdgeDock { get; set; }
+
+    // Per-fence look; null = use the global setting.
+    public string? Style { get; set; }
+    public string? Color { get; set; }
+    public int? Opacity { get; set; }
+    public int? IconSize { get; set; }
+    public bool? ShowLabels { get; set; }
+    public bool? TitleBottom { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTime? RemovedAt { get; set; }
+
+    // Version 1 stored a single folder directly on the fence.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Title { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Folder { get; set; }
+
+    public void Migrate()
+    {
+        if (Tabs.Count == 0 && !string.IsNullOrEmpty(Folder))
+            Tabs.Add(new FenceTab { Title = Title ?? Path.GetFileName(Folder), Folder = Folder });
+        Title = null;
+        Folder = null;
+        ActiveTab = Math.Clamp(ActiveTab, 0, Math.Max(0, Tabs.Count - 1));
+    }
+
+    public void CopyLookFrom(FenceConfig other)
+    {
+        Style = other.Style;
+        Color = other.Color;
+        Opacity = other.Opacity;
+        IconSize = other.IconSize;
+        ShowLabels = other.ShowLabels;
+        TitleBottom = other.TitleBottom;
+    }
+}
+
+public sealed class LayoutFile
+{
+    public int Version { get; set; } = 2;
+    public GlobalSettings Settings { get; set; } = new();
+    public List<FenceConfig> Fences { get; set; } = new();
+    /// <summary>Recently removed fences, newest first; restorable from the tray menu.</summary>
+    public List<FenceConfig> Removed { get; set; } = new();
+}
+
+/// <summary>Stores the layout as JSON in %APPDATA%\DeskHaven, written atomically with a .bak copy.</summary>
+internal sealed class LayoutStore
+{
+    public static readonly string Dir =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskHaven");
+
+    static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+
+    static string FilePath => Path.Combine(Dir, "layout.json");
+
+    public LayoutFile Load()
+    {
+        LayoutFile layout;
+        try
+        {
+            layout = File.Exists(FilePath)
+                ? JsonSerializer.Deserialize<LayoutFile>(File.ReadAllText(FilePath), Options) ?? new LayoutFile()
+                : new LayoutFile();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex);
+            try { File.Copy(FilePath, $"{FilePath}.defekt-{DateTime.Now:yyyyMMdd-HHmmss}"); } catch { }
+            layout = new LayoutFile();
+        }
+
+        if (layout.Version < 2)
+        {
+            // Version 1 wrote the default opacity into every fence: turn it back into "use the global setting".
+            foreach (var f in layout.Fences)
+                if (f.Opacity == 72) f.Opacity = null;
+            layout.Version = 2;
+        }
+        foreach (var f in layout.Fences) f.Migrate();
+        foreach (var f in layout.Removed) f.Migrate();
+        return layout;
+    }
+
+    public void Save(LayoutFile layout)
+    {
+        Directory.CreateDirectory(Dir);
+        var tmp = FilePath + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(layout, Options));
+        if (File.Exists(FilePath)) File.Replace(tmp, FilePath, FilePath + ".bak");
+        else File.Move(tmp, FilePath);
+    }
+}
+
+internal static class Log
+{
+    public static void Error(Exception ex)
+    {
+        try
+        {
+            Directory.CreateDirectory(LayoutStore.Dir);
+            File.AppendAllText(Path.Combine(LayoutStore.Dir, "error.log"),
+                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}{Environment.NewLine}{Environment.NewLine}");
+        }
+        catch { }
+    }
+}

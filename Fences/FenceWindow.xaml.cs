@@ -1,0 +1,1387 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
+using System.Windows.Threading;
+using DeskHaven.Native;
+using Microsoft.Win32;
+using static DeskHaven.Native.NativeMethods;
+
+namespace DeskHaven.Fences;
+
+public partial class FenceWindow : Window
+{
+    // ---- context menu ids (shell entries use 1..0x7FFF)
+    const int CmdRenameFence = 0x8001, CmdChangeFolder = 0x8002, CmdOpenFolder = 0x8003, CmdRefresh = 0x8004,
+              CmdNewFence = 0x8005, CmdRemoveFence = 0x8006, CmdLock = 0x8007, CmdCollapse = 0x8008,
+              CmdDetachTab = 0x8009, CmdSettings = 0x800A, CmdLabels = 0x800B, CmdCustomColor = 0x800C,
+              CmdColorDefault = 0x800D, CmdStyleDefault = 0x800E, CmdOpacityDefault = 0x800F, CmdIconDefault = 0x8010,
+              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017,
+              CmdOpacityBase = 0x8100, CmdStyleBase = 0x8200, CmdColorBase = 0x8300, CmdIconBase = 0x8400,
+              CmdSortBase = 0x8500;
+
+    static readonly int[] OpacitySteps = { 0, 15, 30, 45, 60, 75, 90, 100 };
+    static readonly (string Id, string Name)[] SortModes =
+        { ("Name", "Name"), ("Typ", "Typ"), ("Datum", "Änderungsdatum (neueste zuerst)"), ("Größe", "Größe (größte zuerst)") };
+
+    static readonly Brush DropBorder = Frozen(new SolidColorBrush(Color.FromArgb(0xCC, 0x5A, 0xA0, 0xFF)));
+    static readonly DropShadowEffect Shadow = MakeShadow();
+
+    [Flags]
+    enum Edge { None = 0, Left = 1, Top = 2, Right = 4, Bottom = 8 }
+
+    const double EdgeSize = 6;          // DIPs: grab zone for resizing
+    const double MinW = 120, MinH = 70; // DIPs, expanded
+    const double DockDistance = 24;     // DIPs: how close to the screen edge counts as "docked"
+    const double SnapDistance = 10;     // DIPs: magnetic snapping to other fences
+
+    readonly FenceManager _manager;
+    readonly ObservableCollection<FenceItem> _items = new();
+    readonly Dictionary<string, (DateTime Stamp, int Px, ImageSource? Icon)> _iconCache = new(StringComparer.OrdinalIgnoreCase);
+    readonly DispatcherTimer _refreshTimer;
+    readonly DispatcherTimer _collapseTimer;
+    FenceLook _look = FenceLook.Build(FenceLook.Abgerundet, Colors.Black, 72);
+    Brush _normalBorder = Brushes.Transparent;
+    FileSystemWatcher? _watcher;
+    IntPtr _hwnd;
+    bool _allowClose;
+
+    // resizing via the edges
+    Edge _resizeEdge;
+    POINT _resizeCursor;
+    RECT _resizeRect;
+
+    // title bar: click (switch tab), double click (roll up), drag (move / attach / stack)
+    bool _titlePressed;
+    bool _moving;
+    POINT _moveCursor;
+    RECT _moveRect;
+    int _pressedTab = -1;
+    List<(FenceWindow W, RECT R)> _group = new();
+    FenceWindow? _mergeTarget;
+
+    // roll-up
+    bool _shownCollapsed;
+    bool _menuOpen;
+    bool _draggingOut;
+
+    // dragging items out
+    Point? _dragStart;
+    FenceItem? _pressedItem;
+    bool _deferSelect;
+
+    public FenceConfig Config { get; }
+    public IntPtr Hwnd => _hwnd;
+    public bool IsLocked => Config.Locked;
+
+    FenceTab Tab => Config.Tabs[Math.Clamp(Config.ActiveTab, 0, Config.Tabs.Count - 1)];
+    GlobalSettings S => _manager.Settings;
+    string EffStyle => Config.Style ?? S.Style;
+    Color EffColor => FenceLook.ParseColor(Config.Color ?? S.Color, Color.FromRgb(0x16, 0x16, 0x16));
+    int EffOpacity => Config.Opacity ?? S.Opacity;
+    int EffIconSize => Config.IconSize ?? S.IconSize;
+    bool EffLabels => Config.ShowLabels ?? S.ShowLabels;
+    bool EffTitleBottom => Config.TitleBottom ?? S.TitleBottom;
+    bool _titleBottomShown;
+    double Scale => _hwnd == IntPtr.Zero ? 1.0 : GetDpiForWindow(_hwnd) / 96.0;
+    string DisplayTitle => string.Join(" | ", Config.Tabs.Select(t => t.Title));
+
+    public FenceWindow(FenceManager manager, FenceConfig config)
+    {
+        InitializeComponent();
+        _manager = manager;
+        Config = config;
+        Items.ItemsSource = _items;
+
+        _refreshTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(250) };
+        _refreshTimer.Tick += (_, _) => { _refreshTimer.Stop(); Refresh(); };
+        _collapseTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+        _collapseTimer.Tick += (_, _) => CollapseIfMouseGone();
+
+        ApplyAppearance();
+
+        IDisposable? widget = config.Widget switch
+        {
+            "Media" => new MediaView(),
+            "Calendar" => new CalendarView(),
+            _ => null,
+        };
+        WidgetHost.Content = widget;
+        if (config.IsWidget)
+        {
+            WidgetHost.Visibility = Visibility.Visible;
+            Items.Visibility = EmptyHint.Visibility = Visibility.Collapsed;
+        }
+        Closed += (_, _) => widget?.Dispose();
+
+        SourceInitialized += OnSourceInitialized;
+        Loaded += (_, _) => { SetupWatcher(); Refresh(); };
+        Closing += (_, e) => { if (!_allowClose) e.Cancel = true; }; // no accidental Alt+F4
+        Closed += (_, _) => { _watcher?.Dispose(); _watcher = null; };
+    }
+
+    public void AllowClose() => _allowClose = true;
+
+    internal RECT GetRect()
+    {
+        GetWindowRect(_hwnd, out var r);
+        return r;
+    }
+
+    public void CaptureBounds()
+    {
+        if (_hwnd == IntPtr.Zero || !GetWindowRect(_hwnd, out var r)) return;
+        // A minimized window reports the 160x28 icon slot: never store that as the layout.
+        if (WindowState == WindowState.Minimized || IsIconic(_hwnd)) return;
+        Config.X = r.Left;
+        Config.Width = r.Right - r.Left;
+        if (_shownCollapsed)
+        {
+            Config.Y = AnchorBottom ? r.Bottom - Config.Height : r.Top; // Config keeps the expanded size
+        }
+        else
+        {
+            Config.Y = r.Top;
+            Config.Height = r.Bottom - r.Top;
+        }
+    }
+
+    public void SetLocked(bool locked)
+    {
+        Config.Locked = locked;
+        _manager.SaveSoon();
+    }
+
+    // ------------------------------------------------------------------ look
+
+    /// <summary>Applies design, color, opacity, icon size and labels (per fence, falling back to the settings).</summary>
+    public void ApplyAppearance()
+    {
+        var look = FenceLook.Build(EffStyle, EffColor, EffOpacity);
+        bool bottom = EffTitleBottom;
+        if (bottom) look.FlipTitle();
+        _titleBottomShown = bottom;
+        _look = look;
+
+        // Title row first or last; the content row always in the middle.
+        Grid.SetRow(TitleArea, bottom ? 2 : 0);
+        TitleRow.Height = new GridLength(bottom ? 0 : look.TitleRowHeight);
+        TitleRowBottom.Height = new GridLength(bottom ? look.TitleRowHeight : 0);
+
+        Resources["ScrollThumbBrush"] = look.ScrollThumb;
+        Resources["ScrollThumbHoverBrush"] = look.ScrollThumbHover;
+        Resources["ScrollTrackBrush"] = look.ScrollTrack;
+        Resources["ScrollThin"] = look.ScrollThin;
+        Resources["ScrollWide"] = look.ScrollWide;
+        Resources["ScrollCorner"] = look.ScrollCorner;
+        Resources["BarCorner"] = look.BarCorner;
+        Resources["TextButtonCorner"] = look.TextButtonCorner;
+        Resources["ButtonBackground"] = look.ButtonBackground;
+        Resources["PlayBackground"] = look.PlayBackground;
+        Resources["PlayForeground"] = look.PlayForeground;
+        Resources["ControlBorder"] = look.ControlBorder;
+        Resources["ControlBorderThickness"] = look.ControlBorderThickness;
+        Resources["ControlCorner"] = look.ControlCorner;
+        Resources["CoverCorner"] = look.CoverCorner;
+        Resources["ProgressFill"] = look.ProgressFill;
+        Resources["ProgressHeight"] = look.ProgressHeight;
+        WidgetHost.Effect = look.TextShadow ? Shadow : null;
+
+        Root.CornerRadius = look.Outer;
+        Root.Background = look.Background;
+        Root.BorderThickness = look.BorderThickness;
+        _normalBorder = look.Border;
+        Root.BorderBrush = _normalBorder;
+        Sheen.Visibility = look.Sheen ? Visibility.Visible : Visibility.Collapsed;
+        Sheen.CornerRadius = look.Outer;
+
+        TitleBar.Margin = look.TitleMargin;
+        TitleBar.Background = look.TitleBackground;
+        TitleBar.BorderBrush = look.TitleBorder;
+        TitleBar.BorderThickness = look.TitleBorderThickness;
+        TitleBar.CornerRadius = _shownCollapsed ? look.TitleCornersCollapsed : look.TitleCorners;
+        TitleText.Foreground = look.TitleForeground;
+        TitleText.FontSize = look.TitleFontSize;
+        TitleText.FontWeight = look.TitleWeight;
+        TitleText.HorizontalAlignment = look.TitleAlign;
+        TabStrip.HorizontalAlignment = look.TitleAlign;
+        TitleText.Effect = look.TitleShadow ? Shadow : null;
+        TabStrip.Effect = look.TitleShadow ? Shadow : null;
+
+        bool labels = EffLabels;
+        Items.Effect = look.TextShadow && labels ? Shadow : null;
+        Resources["TextBrush"] = look.Text;
+        Resources["HoverBrush"] = look.Hover;
+        Resources["SelectedBrush"] = look.Selected;
+        Resources["ItemCorner"] = look.ItemCorner;
+        double icon = EffIconSize;
+        Resources["IconSize"] = icon;
+        Resources["ItemWidth"] = labels ? Math.Max(76, icon + 36) : icon + 14;
+        Resources["LabelVisibility"] = labels ? Visibility.Visible : Visibility.Collapsed;
+
+        UpdateTitle();
+        if (!EdgeDocking && _hwnd != IntPtr.Zero) Undock(); // switched off while docked
+        if (_shownCollapsed && _hwnd != IntPtr.Zero) ResizeCollapsed();
+        if (IsLoaded) Refresh(); // icon size may have changed
+    }
+
+    void UpdateTitle()
+    {
+        bool editing = TitleEdit.Visibility == Visibility.Visible;
+        string Fmt(string s) => _look.Uppercase ? s.ToUpper(CultureInfo.CurrentCulture) : s;
+
+        if (Config.Tabs.Count <= 1)
+        {
+            TabStrip.Visibility = Visibility.Collapsed;
+            TitleText.Visibility = editing ? Visibility.Hidden : Visibility.Visible;
+            TitleText.Text = Config.Tabs.Count == 1 ? Fmt(Tab.Title) : "";
+            return;
+        }
+
+        TitleText.Visibility = Visibility.Collapsed;
+        TabStrip.Visibility = editing ? Visibility.Hidden : Visibility.Visible;
+        TabStrip.Children.Clear();
+        for (int i = 0; i < Config.Tabs.Count; i++)
+        {
+            bool active = i == Config.ActiveTab;
+            var text = new TextBlock
+            {
+                Text = Fmt(Config.Tabs[i].Title),
+                Foreground = _look.TitleForeground,
+                FontSize = _look.TitleFontSize,
+                FontWeight = active ? _look.TitleWeight : FontWeights.Normal,
+                Opacity = active ? 1 : 0.65,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxWidth = 140,
+            };
+            TabStrip.Children.Add(new Border
+            {
+                Child = text,
+                Tag = i,
+                Padding = new Thickness(8, 1, 8, 2),
+                Margin = new Thickness(1, 0, 1, 0),
+                CornerRadius = new CornerRadius(Math.Min(10, _look.ItemCorner.TopLeft + 3)),
+                Background = active ? _look.ActiveTab : Brushes.Transparent,
+                ToolTip = Config.Tabs[i].Folder,
+            });
+        }
+    }
+
+    // ------------------------------------------------------------------ window / desktop layer
+
+    void OnSourceInitialized(object? sender, EventArgs e)
+    {
+        _hwnd = new WindowInteropHelper(this).Handle;
+        HwndSource.FromHwnd(_hwnd)!.AddHook(WndProc);
+        DesktopLayer.Attach(_hwnd);
+
+        var rc = new RECT { Left = Config.X, Top = Config.Y, Right = Config.X + Config.Width, Bottom = Config.Y + Config.Height };
+        if (Config.Width > 0 && Config.Height > 0 && DesktopLayer.IsOnAnyMonitor(rc))
+            SetWindowPos(_hwnd, IntPtr.Zero, Config.X, Config.Y, Config.Width, Config.Height, SWP_NOZORDER | SWP_NOACTIVATE);
+        else
+        {
+            DesktopLayer.PlaceNearCursor(_hwnd, Config.Widget == "Media" ? 360 : 340,
+                Config.Widget == "Media" ? 170 : Config.IsWidget ? 360 : 240);
+            _manager.SaveSoon();
+        }
+        if (CollapseMode) SetShownCollapsed(true);
+    }
+
+    IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (ShellContextMenu.HandleMenuMessage(msg, wParam, lParam, out var menuResult))
+        {
+            handled = true;
+            return menuResult;
+        }
+        const int WM_SYSCOMMAND = 0x0112, SC_MINIMIZE = 0xF020, WM_SIZE = 0x0005, SIZE_MINIMIZED = 1;
+        if (msg == WM_WINDOWPOSCHANGING) DesktopLayer.EnforceBottom(lParam);
+        else if (msg == DesktopLayer.TaskbarCreatedMessage) DesktopLayer.Attach(hwnd); // Explorer restarted
+        // Desktop widgets never minimize (Win+M, "minimize all", shell tricks).
+        else if (msg == WM_SYSCOMMAND && ((int)wParam & 0xFFF0) == SC_MINIMIZE) handled = true;
+        else if (msg == WM_SIZE && (int)wParam == SIZE_MINIMIZED)
+            Dispatcher.BeginInvoke(() => { WindowState = WindowState.Normal; DesktopLayer.Attach(hwnd); });
+        return IntPtr.Zero;
+    }
+
+    // ------------------------------------------------------------------ roll-up (manual or docked to a screen edge)
+
+    bool EdgeDocking => S.DockAtScreenEdge && !Config.NoEdgeDock;
+    bool CollapseMode => Config.Collapsed || (EdgeDocking && !string.IsNullOrEmpty(Config.Dock));
+    // Docked at the bottom, or the title is at the bottom: rolls up/down towards the bottom edge.
+    bool AnchorBottom => Config.Dock == "Bottom" || (Config.Dock != "Top" && _titleBottomShown);
+    int CollapsedHeightPx => (int)Math.Round(_look.CollapsedHeight * Scale);
+
+    void SetShownCollapsed(bool collapse)
+    {
+        if (_hwnd == IntPtr.Zero || collapse == _shownCollapsed) return;
+        GetWindowRect(_hwnd, out var r);
+        int h;
+        if (collapse)
+        {
+            Config.Height = r.Bottom - r.Top; // remember the expanded height
+            h = CollapsedHeightPx;
+        }
+        else
+        {
+            h = Config.Height > (int)(MinH * Scale) ? Config.Height : (int)(240 * Scale);
+        }
+        int y = AnchorBottom ? r.Bottom - h : r.Top; // docked at the bottom: grow upwards
+        _shownCollapsed = collapse;
+        TitleBar.CornerRadius = collapse ? _look.TitleCornersCollapsed : _look.TitleCorners;
+        SetWindowPos(_hwnd, IntPtr.Zero, r.Left, y, r.Right - r.Left, h, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
+    void ResizeCollapsed()
+    {
+        GetWindowRect(_hwnd, out var r);
+        int h = CollapsedHeightPx;
+        SetWindowPos(_hwnd, IntPtr.Zero, r.Left, AnchorBottom ? r.Bottom - h : r.Top, r.Right - r.Left, h,
+            SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
+    void ToggleCollapsed()
+    {
+        Config.Collapsed = !Config.Collapsed;
+        _collapseTimer.Stop();
+        SetShownCollapsed(CollapseMode);
+        _manager.SaveSoon();
+    }
+
+    /// <summary>Called when this fence was moved as part of a group: it is no longer at a screen edge.</summary>
+    public void Undock()
+    {
+        if (string.IsNullOrEmpty(Config.Dock)) return;
+        Config.Dock = "";
+        if (!Config.Collapsed) SetShownCollapsed(false);
+    }
+
+    void ScheduleCollapse()
+    {
+        if (!CollapseMode) return;
+        _collapseTimer.Stop();
+        _collapseTimer.Start();
+    }
+
+    void CollapseIfMouseGone()
+    {
+        _collapseTimer.Stop();
+        if (!CollapseMode || _shownCollapsed) return;
+        if (_menuOpen || _draggingOut || _titlePressed || _resizeEdge != Edge.None ||
+            _items.Any(i => i.IsEditing) || TitleEdit.Visibility == Visibility.Visible)
+        {
+            _collapseTimer.Start(); // busy: check again later
+            return;
+        }
+        GetCursorPos(out var p);
+        GetWindowRect(_hwnd, out var r);
+        if (p.X >= r.Left && p.X < r.Right && p.Y >= r.Top && p.Y < r.Bottom) return; // still inside
+        SetShownCollapsed(true);
+    }
+
+    void Window_MouseEnter(object sender, MouseEventArgs e)
+    {
+        _collapseTimer.Stop();
+        if (CollapseMode && _shownCollapsed) SetShownCollapsed(false);
+    }
+
+    /// <summary>After moving: snap to an outer screen edge and dock there, or undock.</summary>
+    void UpdateDock()
+    {
+        GetWindowRect(_hwnd, out var r);
+        int w = r.Right - r.Left, h = r.Bottom - r.Top;
+        var center = new POINT { X = (r.Left + r.Right) / 2, Y = (r.Top + r.Bottom) / 2 };
+        DesktopLayer.MonitorRects(center, out var mon, out var wa);
+        int th = (int)(DockDistance * Scale);
+        int cy = Math.Clamp(center.Y, mon.Top, mon.Bottom - 1), cx = Math.Clamp(center.X, mon.Left, mon.Right - 1);
+
+        // Distance to each edge (negative = dragged past it); only edges with no other monitor behind them count.
+        var candidates = new List<(string Edge, int Dist)>();
+        if (DesktopLayer.IsOutsideDesktop(mon.Left - 2, cy)) candidates.Add(("Left", r.Left - wa.Left));
+        if (DesktopLayer.IsOutsideDesktop(mon.Right + 1, cy)) candidates.Add(("Right", wa.Right - r.Right));
+        if (DesktopLayer.IsOutsideDesktop(cx, mon.Top - 2)) candidates.Add(("Top", r.Top - wa.Top));
+        if (DesktopLayer.IsOutsideDesktop(cx, mon.Bottom + 1)) candidates.Add(("Bottom", wa.Bottom - r.Bottom));
+
+        var best = candidates.Where(c => c.Dist <= th).OrderBy(c => c.Dist).FirstOrDefault();
+        string dock = best.Edge ?? "";
+        if (dock == "" && string.IsNullOrEmpty(Config.Dock)) return;
+
+        int x = Math.Clamp(r.Left, wa.Left, Math.Max(wa.Left, wa.Right - w));
+        int y = Math.Clamp(r.Top, wa.Top, Math.Max(wa.Top, wa.Bottom - h));
+        switch (dock)
+        {
+            case "Left": x = wa.Left; break;
+            case "Right": x = wa.Right - w; break;
+            case "Top": y = wa.Top; break;
+            case "Bottom": y = wa.Bottom - h; break;
+        }
+        Config.Dock = dock;
+        if (dock != "")
+        {
+            SetWindowPos(_hwnd, IntPtr.Zero, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            SetShownCollapsed(true);
+        }
+        else if (!Config.Collapsed)
+        {
+            SetShownCollapsed(false);
+        }
+    }
+
+    // ------------------------------------------------------------------ resizing via the edges
+
+    Edge EdgeAt(Point p)
+    {
+        var e = Edge.None;
+        if (_shownCollapsed) return e;
+        if (p.X < EdgeSize) e |= Edge.Left;
+        else if (p.X >= ActualWidth - EdgeSize) e |= Edge.Right;
+        if (p.Y < EdgeSize) e |= Edge.Top;
+        else if (p.Y >= ActualHeight - EdgeSize) e |= Edge.Bottom;
+        return e;
+    }
+
+    static Cursor? CursorFor(Edge e) => e switch
+    {
+        Edge.Left or Edge.Right => Cursors.SizeWE,
+        Edge.Top or Edge.Bottom => Cursors.SizeNS,
+        Edge.Left | Edge.Top or Edge.Right | Edge.Bottom => Cursors.SizeNWSE,
+        Edge.Right | Edge.Top or Edge.Left | Edge.Bottom => Cursors.SizeNESW,
+        _ => null,
+    };
+
+    void Window_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_resizeEdge != Edge.None)
+        {
+            if (e.LeftButton != MouseButtonState.Pressed) { EndResize(); return; }
+            ResizeTo();
+            e.Handled = true;
+            return;
+        }
+        if (_titlePressed) return;
+        Cursor = Config.Locked ? null : CursorFor(EdgeAt(e.GetPosition(this)));
+    }
+
+    void ResizeTo()
+    {
+        GetCursorPos(out var p);
+        int dx = p.X - _resizeCursor.X, dy = p.Y - _resizeCursor.Y;
+        double s = Scale;
+        int minW = (int)(MinW * s), minH = (int)(MinH * s), th = (int)(SnapDistance * s);
+        var r = _resizeRect;
+        int left = r.Left, top = r.Top, right = r.Right, bottom = r.Bottom;
+
+        var (xs, ys) = S.SnapToFences ? _manager.EdgeLines(this) : (new List<int>(), new List<int>());
+        if (_resizeEdge.HasFlag(Edge.Left)) left = Math.Min(SnapTo(r.Left + dx, xs, th), r.Right - minW);
+        if (_resizeEdge.HasFlag(Edge.Right)) right = Math.Max(SnapTo(r.Right + dx, xs, th), r.Left + minW);
+        if (_resizeEdge.HasFlag(Edge.Top)) top = Math.Min(SnapTo(r.Top + dy, ys, th), r.Bottom - minH);
+        if (_resizeEdge.HasFlag(Edge.Bottom)) bottom = Math.Max(SnapTo(r.Bottom + dy, ys, th), r.Top + minH);
+        SetWindowPos(_hwnd, IntPtr.Zero, left, top, right - left, bottom - top, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
+    static int SnapTo(int value, List<int> lines, int th)
+    {
+        int best = value, bestDist = th + 1;
+        foreach (var l in lines)
+        {
+            int d = Math.Abs(l - value);
+            if (d < bestDist) { best = l; bestDist = d; }
+        }
+        return best;
+    }
+
+    void Window_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (Config.Locked) return;
+        var edge = EdgeAt(e.GetPosition(this));
+        if (edge == Edge.None) return;
+        GetCursorPos(out _resizeCursor);
+        GetWindowRect(_hwnd, out _resizeRect);
+        _resizeEdge = edge;
+        CaptureMouse();
+        e.Handled = true;
+    }
+
+    void Window_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_resizeEdge == Edge.None) return;
+        EndResize();
+        e.Handled = true;
+    }
+
+    void Window_MouseLeave(object sender, MouseEventArgs e)
+    {
+        if (_resizeEdge == Edge.None) Cursor = null;
+        ScheduleCollapse();
+    }
+
+    void EndResize()
+    {
+        _resizeEdge = Edge.None;
+        if (IsMouseCaptured) ReleaseMouseCapture();
+        Cursor = null;
+        _manager.SaveSoon();
+    }
+
+    // ------------------------------------------------------------------ title bar: move, attach, stack, tabs
+
+    /// <summary>True if the screen point lies on this fence's title row (drop target for stacking).</summary>
+    internal bool TitleContains(POINT p)
+    {
+        GetWindowRect(_hwnd, out var r);
+        if (p.X < r.Left || p.X >= r.Right) return false;
+        if (_titleBottomShown)
+        {
+            int hB = (int)((_look.TitleRowHeight + _look.BorderThickness.Bottom) * Scale);
+            return p.Y < r.Bottom && p.Y >= r.Bottom - hB;
+        }
+        int titleH = (int)((_look.TitleRowHeight + _look.BorderThickness.Top) * Scale);
+        return p.Y >= r.Top && p.Y < r.Top + titleH;
+    }
+
+    public void SetMergeHighlight(bool on)
+    {
+        Root.BorderBrush = on ? DropBorder : _normalBorder;
+        Root.BorderThickness = on ? new Thickness(2) : _look.BorderThickness;
+    }
+
+    int TabIndexFromSource(object? source)
+    {
+        var d = source as DependencyObject;
+        while (d != null && d != TabStrip)
+        {
+            if (d is Border { Tag: int i } b && VisualTreeHelper.GetParent(b) == TabStrip) return i;
+            d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+        }
+        return -1;
+    }
+
+    void TitleArea_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (TitleEdit.Visibility == Visibility.Visible || _resizeEdge != Edge.None) return;
+        if (e.ClickCount == 2)
+        {
+            EndTitlePress();
+            ToggleCollapsed();
+            e.Handled = true;
+            return;
+        }
+        _pressedTab = TabIndexFromSource(e.OriginalSource);
+        GetCursorPos(out _moveCursor);
+        GetWindowRect(_hwnd, out _moveRect);
+        _titlePressed = true;
+        _moving = false;
+        TitleArea.CaptureMouse();
+        e.Handled = true;
+    }
+
+    void TitleArea_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_titlePressed) return;
+        GetCursorPos(out var p);
+        int dx = p.X - _moveCursor.X, dy = p.Y - _moveCursor.Y;
+        double s = Scale;
+
+        if (!_moving)
+        {
+            if (Math.Abs(dx) < SystemParameters.MinimumHorizontalDragDistance * s &&
+                Math.Abs(dy) < SystemParameters.MinimumVerticalDragDistance * s) return;
+            if (Config.Locked) return;
+            _moving = true;
+            // Attached fences move along; with Alt the fence is pulled out of its group.
+            _group = Keyboard.Modifiers.HasFlag(ModifierKeys.Alt) || !S.SnapToFences
+                ? new List<(FenceWindow, RECT)>()
+                : _manager.GetAttachedGroup(this).Select(w => (w, w.GetRect())).ToList();
+        }
+
+        var r = _moveRect;
+        if (S.SnapToFences)
+        {
+            var proposed = new RECT { Left = r.Left + dx, Top = r.Top + dy, Right = r.Right + dx, Bottom = r.Bottom + dy };
+            var exclude = new HashSet<FenceWindow>(_group.Select(g => g.W)) { this };
+            var (sx, sy) = _manager.Snap(proposed, exclude, (int)(SnapDistance * s));
+            dx += sx;
+            dy += sy;
+        }
+        SetWindowPos(_hwnd, IntPtr.Zero, r.Left + dx, r.Top + dy, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        foreach (var (w, wr) in _group)
+            SetWindowPos(w.Hwnd, IntPtr.Zero, wr.Left + dx, wr.Top + dy, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+
+        // Dropping the title onto another fence's title stacks both into one fence with tabs.
+        var target = _group.Count == 0 && !Config.IsWidget ? _manager.FenceWithTitleAt(p, this) : null;
+        if (target != _mergeTarget)
+        {
+            _mergeTarget?.SetMergeHighlight(false);
+            _mergeTarget = target;
+            _mergeTarget?.SetMergeHighlight(true);
+        }
+    }
+
+    void TitleArea_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_titlePressed) return;
+        bool moved = _moving;
+        int tab = _pressedTab;
+        var target = _mergeTarget;
+        var group = _group;
+        EndTitlePress();
+
+        if (!moved)
+        {
+            if (tab >= 0 && tab != Config.ActiveTab) SwitchTab(tab);
+            return;
+        }
+        if (target != null)
+        {
+            _manager.MergeInto(this, target);
+            return;
+        }
+        if (group.Count > 0)
+        {
+            Undock();
+            foreach (var (w, _) in group) w.Undock();
+        }
+        else if (EdgeDocking) UpdateDock();
+        else Undock();
+        _manager.SaveSoon();
+    }
+
+    void EndTitlePress()
+    {
+        _titlePressed = false;
+        _moving = false;
+        _pressedTab = -1;
+        _group = new List<(FenceWindow, RECT)>();
+        _mergeTarget?.SetMergeHighlight(false);
+        _mergeTarget = null;
+        if (TitleArea.IsMouseCaptured) TitleArea.ReleaseMouseCapture();
+    }
+
+    void TitleArea_LostMouseCapture(object sender, MouseEventArgs e)
+    {
+        if (_titlePressed) EndTitlePress();
+    }
+
+    // ------------------------------------------------------------------ tabs
+
+    void SwitchTab(int index)
+    {
+        if (index < 0 || index >= Config.Tabs.Count) return;
+        Config.ActiveTab = index;
+        Items.SelectedItems.Clear();
+        OnTabsChanged();
+        _manager.SaveSoon();
+    }
+
+    /// <summary>Tabs or their folders changed: rebuild title, watcher and content.</summary>
+    public void OnTabsChanged()
+    {
+        Config.ActiveTab = Math.Clamp(Config.ActiveTab, 0, Math.Max(0, Config.Tabs.Count - 1));
+        UpdateTitle();
+        SetupWatcher();
+        _items.Clear();
+        Refresh();
+    }
+
+    public void AddTabs(IReadOnlyList<FenceTab> tabs)
+    {
+        int first = Config.Tabs.Count;
+        Config.Tabs.AddRange(tabs);
+        Config.ActiveTab = first;
+        OnTabsChanged();
+    }
+
+    // ------------------------------------------------------------------ folder content
+
+    void SetupWatcher()
+    {
+        _watcher?.Dispose();
+        _watcher = null;
+        if (Config.IsWidget || Config.Tabs.Count == 0 || !Directory.Exists(Tab.Folder)) return;
+        try
+        {
+            _watcher = new FileSystemWatcher(Tab.Folder)
+            {
+                IncludeSubdirectories = false,
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Attributes |
+                               NotifyFilters.LastWrite | NotifyFilters.Size,
+            };
+            FileSystemEventHandler changed = (_, _) => Dispatcher.BeginInvoke(RefreshSoon);
+            _watcher.Created += changed;
+            _watcher.Deleted += changed;
+            _watcher.Changed += changed;
+            _watcher.Renamed += (_, _) => Dispatcher.BeginInvoke(RefreshSoon);
+            _watcher.Error += (_, _) => Dispatcher.BeginInvoke(() => { SetupWatcher(); RefreshSoon(); });
+            _watcher.EnableRaisingEvents = true;
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex);
+        }
+    }
+
+    internal void RefreshSoon()
+    {
+        _refreshTimer.Stop();
+        _refreshTimer.Start();
+    }
+
+    void Refresh()
+    {
+        if (_items.Any(i => i.IsEditing))
+        {
+            RefreshSoon(); // don't disturb an inline rename
+            return;
+        }
+        if (Config.IsWidget || Config.Tabs.Count == 0) return;
+
+        var folder = Tab.Folder;
+        if (!Directory.Exists(folder))
+        {
+            _items.Clear();
+            ShowHint(L.F("Ordner nicht gefunden:\n{0}", folder));
+            return;
+        }
+
+        var selected = new HashSet<string>(Selected().Select(i => i.Path), StringComparer.OrdinalIgnoreCase);
+        var entries = new List<FenceItem>();
+        try
+        {
+            foreach (var fsi in new DirectoryInfo(folder).EnumerateFileSystemInfos())
+            {
+                if ((fsi.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0) continue;
+                entries.Add(new FenceItem(fsi.FullName, fsi is DirectoryInfo, fsi.LastWriteTimeUtc,
+                    fsi is FileInfo fi ? fi.Length : 0));
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex);
+            ShowHint(L.T("Ordner kann nicht gelesen werden."));
+            return;
+        }
+
+        Comparison<FenceItem> byName = (a, b) => StrCmpLogicalW(a.DisplayName, b.DisplayName);
+        Comparison<FenceItem> cmp = Tab.SortBy switch
+        {
+            "Typ" => (a, b) =>
+            {
+                int c = string.Compare(Path.GetExtension(a.FileName), Path.GetExtension(b.FileName), StringComparison.OrdinalIgnoreCase);
+                return c != 0 ? c : byName(a, b);
+            },
+            "Datum" => (a, b) => b.Stamp.CompareTo(a.Stamp),
+            "Größe" => (a, b) => b.Length.CompareTo(a.Length),
+            _ => byName,
+        };
+        entries.Sort((a, b) => a.IsDirectory != b.IsDirectory ? (a.IsDirectory ? -1 : 1) : cmp(a, b));
+
+        _items.Clear();
+        foreach (var it in entries) _items.Add(it);
+        foreach (var it in entries.Where(i => selected.Contains(i.Path))) Items.SelectedItems.Add(it);
+
+        if (entries.Count == 0) ShowHint(L.T("Dateien hierher ziehen"));
+        else EmptyHint.Visibility = Visibility.Collapsed;
+
+        LoadIcons(entries);
+    }
+
+    void ShowHint(string text)
+    {
+        EmptyHint.Text = text;
+        EmptyHint.Visibility = Visibility.Visible;
+    }
+
+    void LoadIcons(List<FenceItem> entries)
+    {
+        int px = (int)Math.Ceiling(EffIconSize * VisualTreeHelper.GetDpi(this).DpiScaleX);
+        foreach (var it in entries)
+        {
+            if (_iconCache.TryGetValue(it.Path, out var c) && c.Stamp == it.Stamp && c.Px == px)
+            {
+                it.Icon = c.Icon;
+                continue;
+            }
+            var item = it;
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+            {
+                var icon = ShellIcons.Get(item.Path, px);
+                _iconCache[item.Path] = (item.Stamp, px, icon);
+                item.Icon = icon;
+            });
+        }
+    }
+
+    List<FenceItem> Selected() => Items.SelectedItems.Cast<FenceItem>().ToList();
+
+    void Open(FenceItem it)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(it.Path) { UseShellExecute = true, WorkingDirectory = Tab.Folder });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, L.F("„{0}“ konnte nicht geöffnet werden.\n\n{1}", it.DisplayName, ex.Message), "DeskHaven",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    /// <summary>Delete with the deletion protection: ask first, and only ever to the recycle bin.</summary>
+    void DeleteItems(List<FenceItem> sel, bool permanentRequested)
+    {
+        if (sel.Count == 0) return;
+        var paths = sel.Select(i => i.Path).ToList();
+        if (S.DeleteProtection)
+        {
+            string what = sel.Count == 1 ? L.F("„{0}“", sel[0].DisplayName) : L.F("{0} Elemente", sel.Count);
+            if (MessageBox.Show(this, L.F("{0} in den Papierkorb verschieben?", what), L.T("DeskHaven – Löschschutz"),
+                    MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            FileOps.Delete(_hwnd, paths, permanent: false, alreadyConfirmed: true);
+        }
+        else
+        {
+            FileOps.Delete(_hwnd, paths, permanentRequested);
+        }
+        RefreshSoon();
+    }
+
+    // ------------------------------------------------------------------ mouse & keyboard on items
+
+    static T? FindAncestor<T>(DependencyObject? d) where T : DependencyObject
+    {
+        while (d != null && d is not T)
+            d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+        return d as T;
+    }
+
+    static FenceItem? ItemFromSource(object? source) =>
+        FindAncestor<ListBoxItem>(source as DependencyObject)?.DataContext as FenceItem;
+
+    static bool IsInTextBox(object? source) => FindAncestor<TextBox>(source as DependencyObject) != null;
+
+    void Items_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left || IsInTextBox(e.OriginalSource)) return;
+        if (ItemFromSource(e.OriginalSource) is { } it) Open(it);
+    }
+
+    void Items_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (IsInTextBox(e.OriginalSource)) return;
+        _pressedItem = ItemFromSource(e.OriginalSource);
+        _dragStart = _pressedItem != null ? e.GetPosition(Items) : null;
+        _deferSelect = false;
+
+        // Keep a multi-selection when pressing one of its items, so all of them can be dragged.
+        if (_pressedItem != null && e.ClickCount == 1 && Keyboard.Modifiers == ModifierKeys.None &&
+            Items.SelectedItems.Count > 1 && Items.SelectedItems.Contains(_pressedItem))
+        {
+            _deferSelect = true;
+            Items.Focus();
+            e.Handled = true;
+        }
+    }
+
+    void Items_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_deferSelect && _pressedItem != null)
+        {
+            Items.SelectedItems.Clear();
+            Items.SelectedItem = _pressedItem;
+        }
+        _deferSelect = false;
+        _dragStart = null;
+        _pressedItem = null;
+    }
+
+    void Items_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_dragStart is not Point start || _pressedItem == null || e.LeftButton != MouseButtonState.Pressed) return;
+        var pos = e.GetPosition(Items);
+        if (Math.Abs(pos.X - start.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(pos.Y - start.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+
+        var paths = Items.SelectedItems.Contains(_pressedItem)
+            ? Selected().Select(i => i.Path).ToArray()
+            : new[] { _pressedItem.Path };
+        _dragStart = null;
+        _pressedItem = null;
+        _deferSelect = false;
+
+        _draggingOut = true;
+        try
+        {
+            DragDrop.DoDragDrop(Items, new DataObject(DataFormats.FileDrop, paths),
+                DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex);
+        }
+        finally
+        {
+            _draggingOut = false;
+        }
+        RefreshSoon();
+        ScheduleCollapse();
+    }
+
+    void Items_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (IsInTextBox(e.OriginalSource)) return;
+        var it = ItemFromSource(e.OriginalSource);
+        if (it == null) Items.SelectedItems.Clear();
+        else if (!Items.SelectedItems.Contains(it))
+        {
+            Items.SelectedItems.Clear();
+            Items.SelectedItem = it;
+        }
+    }
+
+    void Root_PreviewMouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (IsInTextBox(e.OriginalSource)) return;
+        e.Handled = true;
+        int tab = TabIndexFromSource(e.OriginalSource);
+        if (tab >= 0 && tab != Config.ActiveTab) SwitchTab(tab); // the menu then acts on that tab
+        GetCursorPos(out var pt);
+        _menuOpen = true;
+        try
+        {
+            if (ItemFromSource(e.OriginalSource) != null && Items.SelectedItems.Count > 0) ShowItemMenu(pt);
+            else ShowFenceMenu(pt);
+        }
+        finally
+        {
+            _menuOpen = false;
+            ScheduleCollapse();
+        }
+    }
+
+    void Items_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.OriginalSource is TextBox) return;
+        var sel = Selected();
+        switch (e.Key)
+        {
+            case Key.Enter:
+                foreach (var it in sel) Open(it);
+                e.Handled = true;
+                break;
+            case Key.Delete:
+                DeleteItems(sel, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+                e.Handled = true;
+                break;
+            case Key.F2:
+                if (sel.Count == 1) BeginRename(sel[0]);
+                e.Handled = true;
+                break;
+            case Key.F5:
+                Refresh();
+                e.Handled = true;
+                break;
+        }
+    }
+
+    // ------------------------------------------------------------------ context menus
+
+    void ShowItemMenu(POINT pt)
+    {
+        var sel = Selected();
+        if (sel.Count == 0) return;
+        ShellContextMenu.ShowForItems(_hwnd, sel.Select(i => i.Path).ToList(), pt,
+            Keyboard.Modifiers.HasFlag(ModifierKeys.Shift), verb =>
+            {
+                if (string.Equals(verb, "rename", StringComparison.OrdinalIgnoreCase))
+                {
+                    BeginRename(sel[0]);
+                    return true;
+                }
+                if (string.Equals(verb, "delete", StringComparison.OrdinalIgnoreCase) && S.DeleteProtection)
+                {
+                    DeleteItems(sel, false);
+                    return true;
+                }
+                return false;
+            });
+        RefreshSoon();
+    }
+
+    void ShowFenceMenu(POINT pt)
+    {
+        var styleSub = new List<MenuEntry>
+        {
+            new(CmdStyleDefault, L.F("Standard ({0})", L.T(FenceLook.StyleName(S.Style))), Config.Style == null),
+            MenuEntry.Separator,
+        };
+        for (int i = 0; i < FenceLook.Styles.Length; i++)
+            styleSub.Add(new(CmdStyleBase + i, L.T(FenceLook.Styles[i].Name), Config.Style == FenceLook.Styles[i].Id));
+
+        bool paletteColor = FenceLook.Palette.Any(p => string.Equals(p.Hex, Config.Color, StringComparison.OrdinalIgnoreCase));
+        var colorSub = new List<MenuEntry> { new(CmdColorDefault, L.T("Standard (aus den Einstellungen)"), Config.Color == null), MenuEntry.Separator };
+        for (int i = 0; i < FenceLook.Palette.Length; i++)
+            colorSub.Add(new(CmdColorBase + i, L.T(FenceLook.Palette[i].Name),
+                string.Equals(FenceLook.Palette[i].Hex, Config.Color, StringComparison.OrdinalIgnoreCase)));
+        colorSub.Add(MenuEntry.Separator);
+        colorSub.Add(new(CmdCustomColor, L.T("Eigene Farbe…"), Config.Color != null && !paletteColor));
+
+        var opacitySub = new List<MenuEntry> { new(CmdOpacityDefault, L.F("Standard ({0})", $"{S.Opacity} %"), Config.Opacity == null), MenuEntry.Separator };
+        opacitySub.AddRange(OpacitySteps.Select(v =>
+            new MenuEntry(CmdOpacityBase + v, v == 0 ? L.T("Nur Symbole (0 %)") : $"{v} %", Config.Opacity == v)));
+
+        var iconSub = new List<MenuEntry> { new(CmdIconDefault, L.T("Standardgröße (aus den Einstellungen)"), Config.IconSize == null), MenuEntry.Separator };
+        iconSub.AddRange(FenceLook.IconSizes.Select(s => new MenuEntry(CmdIconBase + s.Size, L.T(s.Name), Config.IconSize == s.Size)));
+        iconSub.Add(MenuEntry.Separator);
+        iconSub.Add(new(CmdLabels, L.T("Beschriftung anzeigen"), EffLabels));
+
+        var titleSub = new List<MenuEntry>
+        {
+            new(CmdTitleDefault, L.F("Standard ({0})", S.TitleBottom ? L.T("unten") : L.T("oben")), Config.TitleBottom == null),
+            MenuEntry.Separator,
+            new(CmdTitleTop, L.T("Oben"), Config.TitleBottom == false),
+            new(CmdTitleBottom, L.T("Unten"), Config.TitleBottom == true),
+        };
+
+        var sortSub = SortModes.Select((m, i) => new MenuEntry(CmdSortBase + i, L.T(m.Name), Tab.SortBy == m.Id)).ToList();
+
+        bool removeBlocked = Config.Locked && S.DeleteProtection;
+        var custom = new List<MenuEntry>
+        {
+            new(CmdCollapse, L.T("Einklappen (Doppelklick auf Titel)"), Config.Collapsed),
+            new(CmdEdgeDock, L.T("Am Bildschirmrand automatisch einklappen"), EdgeDocking, Enabled: S.DockAtScreenEdge),
+            new(CmdLock, L.T("Position und Größe sperren"), Config.Locked),
+            MenuEntry.Separator,
+            new(0, L.T("Design"), Sub: styleSub),
+            new(0, L.T("Farbe"), Sub: colorSub),
+            new(0, L.T("Deckkraft"), Sub: opacitySub),
+            new(0, L.T("Symbole"), Sub: iconSub),
+            new(0, L.T("Titelposition"), Sub: titleSub),
+            new(0, L.T("Sortieren nach"), Sub: sortSub),
+            MenuEntry.Separator,
+            new(CmdRenameFence, Config.Tabs.Count > 1 ? L.T("Tab umbenennen") : Config.IsWidget ? L.T("Widget umbenennen") : L.T("DeskHaven umbenennen")),
+        };
+        if (Config.Tabs.Count > 1) custom.Add(new(CmdDetachTab, L.T("Tab als eigenes DeskHaven lösen")));
+        custom.AddRange(new[]
+        {
+            MenuEntry.Separator,
+            new MenuEntry(CmdChangeFolder, L.T("Anderen Ordner anzeigen…")),
+            new MenuEntry(CmdOpenFolder, L.T("Ordner im Explorer öffnen")),
+            new MenuEntry(CmdRefresh, L.T("Aktualisieren")),
+            MenuEntry.Separator,
+            new MenuEntry(CmdNewFence, L.T("Neues DeskHaven")),
+            new MenuEntry(CmdNewMedia, L.T("Neuer Media-Player")),
+            new MenuEntry(CmdNewCalendar, L.T("Neuer Kalender")),
+            new MenuEntry(CmdSettings, L.T("Einstellungen…")),
+            new MenuEntry(CmdRemoveFence, removeBlocked ? L.T("DeskHaven entfernen (gesperrt)") : Config.IsWidget ? L.T("Widget entfernen…") : L.T("DeskHaven entfernen…"), Enabled: !removeBlocked),
+        });
+        if (Config.IsWidget)
+        {
+            // a widget has no folder, icons or sort order
+            custom.RemoveAll(m => ReferenceEquals(m.Sub, iconSub) || ReferenceEquals(m.Sub, sortSub) ||
+                                  m.Id is CmdChangeFolder or CmdOpenFolder or CmdRefresh);
+            if (Config.Widget == "Calendar")
+                custom.InsertRange(0, new[] { new MenuEntry(CmdCalendarSetup, L.T("Kalender einrichten…")), new MenuEntry(CmdRefresh, L.T("Aktualisieren")), MenuEntry.Separator });
+        }
+
+        var folder = Directory.Exists(Tab.Folder) ? Tab.Folder : null;
+        var res = ShellContextMenu.ShowForFolderBackground(_hwnd, folder, pt, custom,
+            Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+        if (res.CustomId is not int id)
+        {
+            if (res.Verb != null) RefreshSoon();
+            return;
+        }
+
+        if (id >= CmdOpacityBase && id <= CmdOpacityBase + 100) { Config.Opacity = id - CmdOpacityBase; LookChanged(); return; }
+        if (id >= CmdStyleBase && id < CmdStyleBase + FenceLook.Styles.Length) { Config.Style = FenceLook.Styles[id - CmdStyleBase].Id; LookChanged(); return; }
+        if (id >= CmdColorBase && id < CmdColorBase + FenceLook.Palette.Length) { Config.Color = FenceLook.Palette[id - CmdColorBase].Hex; LookChanged(); return; }
+        if (id >= CmdIconBase && id < CmdSortBase) { Config.IconSize = id - CmdIconBase; LookChanged(); return; }
+        if (id >= CmdSortBase && id < CmdSortBase + SortModes.Length)
+        {
+            Tab.SortBy = SortModes[id - CmdSortBase].Id;
+            Refresh();
+            _manager.SaveSoon();
+            return;
+        }
+
+        switch (id)
+        {
+            case CmdCollapse: ToggleCollapsed(); break;
+            case CmdLock: SetLocked(!Config.Locked); break;
+            case CmdEdgeDock:
+                Config.NoEdgeDock = !Config.NoEdgeDock;
+                if (Config.NoEdgeDock) Undock();
+                else UpdateDock();
+                _manager.SaveSoon();
+                break;
+            case CmdStyleDefault: Config.Style = null; LookChanged(); break;
+            case CmdColorDefault: Config.Color = null; LookChanged(); break;
+            case CmdOpacityDefault: Config.Opacity = null; LookChanged(); break;
+            case CmdIconDefault: Config.IconSize = null; LookChanged(); break;
+            case CmdLabels: Config.ShowLabels = !EffLabels; LookChanged(); break;
+            case CmdTitleDefault: Config.TitleBottom = null; LookChanged(); break;
+            case CmdTitleTop: Config.TitleBottom = false; LookChanged(); break;
+            case CmdTitleBottom: Config.TitleBottom = true; LookChanged(); break;
+            case CmdCustomColor: PickCustomColor(); break;
+            case CmdRenameFence: BeginTitleEdit(); break;
+            case CmdDetachTab: _manager.DetachTab(this, Config.ActiveTab); break;
+            case CmdChangeFolder: ChangeFolder(); break;
+            case CmdOpenFolder:
+                if (folder != null)
+                    Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
+                break;
+            case CmdRefresh:
+                if (Config.Widget == "Calendar") _ = Agenda.CalendarService.RefreshAsync();
+                else Refresh();
+                break;
+            case CmdNewFence: _manager.CreateFence(null); break;
+            case CmdNewMedia: _manager.CreateWidget("Media"); break;
+            case CmdNewCalendar: _manager.CreateWidget("Calendar"); break;
+            case CmdCalendarSetup: Agenda.CalendarSetup.Open(); break;
+            case CmdSettings: _manager.OpenSettings(); break;
+            case CmdRemoveFence: ConfirmRemove(); break;
+        }
+    }
+
+    void LookChanged()
+    {
+        ApplyAppearance();
+        _manager.SaveSoon();
+    }
+
+    void PickCustomColor()
+    {
+        var c = EffColor;
+        using var dlg = new System.Windows.Forms.ColorDialog
+        {
+            FullOpen = true,
+            AnyColor = true,
+            Color = System.Drawing.Color.FromArgb(c.R, c.G, c.B),
+        };
+        if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+        Config.Color = FenceLook.ToHex(Color.FromRgb(dlg.Color.R, dlg.Color.G, dlg.Color.B));
+        LookChanged();
+    }
+
+    void ConfirmRemove()
+    {
+        if (Config.IsWidget)
+        {
+            if (MessageBox.Show(this, L.F("Widget „{0}“ entfernen?\n\nWiederherstellen kannst du es über das DeskHaven-Symbol in der Taskleiste.", DisplayTitle),
+                    "DeskHaven", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+                _manager.RemoveFence(this);
+            return;
+        }
+        bool managed = Config.Tabs.Any(t => _manager.IsManaged(t.Folder));
+        string where = managed
+            ? L.T("Der Ordner wird in DeskHaven\\.entfernt geparkt.")
+            : L.T("Der Ordner bleibt, wo er ist.");
+        if (MessageBox.Show(this,
+                L.F("DeskHaven „{0}“ entfernen?\n\nEs wird nichts gelöscht. {1}\nWiederherstellen kannst du es über das DeskHaven-Symbol in der Taskleiste → „Entfernte DeskHavens wiederherstellen“.", DisplayTitle, where),
+                "DeskHaven", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+            _manager.RemoveFence(this);
+    }
+
+    void ChangeFolder()
+    {
+        var dlg = new OpenFolderDialog { Title = L.T("Ordner für dieses DeskHaven wählen") };
+        if (Directory.Exists(Tab.Folder)) dlg.InitialDirectory = Tab.Folder;
+        if (dlg.ShowDialog(this) != true) return;
+        Tab.Folder = dlg.FolderName;
+        OnTabsChanged();
+        _manager.SaveSoon();
+    }
+
+    // ------------------------------------------------------------------ inline rename (items)
+
+    void BeginRename(FenceItem it)
+    {
+        foreach (var i in _items) i.IsEditing = false;
+        it.IsEditing = true;
+    }
+
+    void RenameBox_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is not TextBox tb || tb.DataContext is not FenceItem it || !tb.IsVisible) return;
+        tb.Text = it.FileName;
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            Activate();
+            Keyboard.Focus(tb);
+            int len = it.IsDirectory ? tb.Text.Length : Path.GetFileNameWithoutExtension(tb.Text).Length;
+            tb.Select(0, len);
+        });
+    }
+
+    void RenameBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (sender is not TextBox tb || tb.DataContext is not FenceItem it) return;
+        if (e.Key == Key.Enter)
+        {
+            CommitRename(tb, it);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            it.IsEditing = false;
+            Items.Focus();
+            e.Handled = true;
+        }
+    }
+
+    void RenameBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (sender is TextBox tb && tb.DataContext is FenceItem { IsEditing: true } it) CommitRename(tb, it);
+    }
+
+    void CommitRename(TextBox tb, FenceItem it)
+    {
+        it.IsEditing = false;
+        var name = tb.Text.Trim();
+        if (name.Length == 0 || name == it.FileName) return;
+        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            MessageBox.Show(this, L.T("Ein Dateiname darf keines dieser Zeichen enthalten:\n\\ / : * ? \" < > |"), "DeskHaven",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        FileOps.Rename(_hwnd, it.Path, Path.Combine(Path.GetDirectoryName(it.Path)!, name));
+        RefreshSoon();
+    }
+
+    // ------------------------------------------------------------------ inline rename (fence / tab title)
+
+    void BeginTitleEdit()
+    {
+        TitleEdit.Text = Tab.Title;
+        TitleEdit.Visibility = Visibility.Visible;
+        UpdateTitle();
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            Activate();
+            Keyboard.Focus(TitleEdit);
+            TitleEdit.SelectAll();
+        });
+    }
+
+    void EndTitleEdit(bool commit)
+    {
+        if (TitleEdit.Visibility != Visibility.Visible) return;
+        TitleEdit.Visibility = Visibility.Collapsed;
+        var title = TitleEdit.Text.Trim();
+        if (commit && title.Length > 0 && title != Tab.Title)
+        {
+            var old = Tab.Title;
+            Tab.Title = title;
+            // Fences in the DeskHaven folder keep their folder name in sync with the title.
+            if (_manager.RenameTabFolder(Tab, old)) OnTabsChanged();
+            _manager.SaveSoon();
+        }
+        UpdateTitle();
+    }
+
+    void TitleEdit_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) { EndTitleEdit(true); e.Handled = true; }
+        else if (e.Key == Key.Escape) { EndTitleEdit(false); e.Handled = true; }
+    }
+
+    void TitleEdit_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => EndTitleEdit(true);
+
+    // ------------------------------------------------------------------ drop target
+
+    DragDropEffects ComputeDrop(DragEventArgs e, out string[] src, out string target)
+    {
+        src = Array.Empty<string>();
+        target = Config.Tabs.Count > 0 ? Tab.Folder : "";
+        if (!Directory.Exists(target) || !e.Data.GetDataPresent(DataFormats.FileDrop)) return DragDropEffects.None;
+        src = e.Data.GetData(DataFormats.FileDrop) as string[] ?? Array.Empty<string>();
+        if (src.Length == 0) return DragDropEffects.None;
+
+        // Dropping onto a folder inside the fence moves into that folder.
+        var over = ItemFromSource(e.OriginalSource);
+        var dragged = src;
+        if (over is { IsDirectory: true } && !dragged.Any(p => FileOps.PathsEqual(p, over.Path)))
+            target = over.Path;
+
+        var t = target;
+        if (dragged.All(p => FileOps.PathsEqual(Path.GetDirectoryName(p), t))) return DragDropEffects.None; // already here
+        if (dragged.Any(p => FileOps.IsSameOrInside(t, p))) return DragDropEffects.None;                     // folder into itself
+
+        bool ctrl = (e.KeyStates & DragDropKeyStates.ControlKey) != 0;
+        bool shift = (e.KeyStates & DragDropKeyStates.ShiftKey) != 0;
+        DragDropEffects want;
+        if (ctrl && !shift) want = DragDropEffects.Copy;
+        else if (shift && !ctrl) want = DragDropEffects.Move;
+        else
+        {
+            // Explorer rule: same drive = move, other drive = copy.
+            bool sameDrive = string.Equals(Path.GetPathRoot(dragged[0]), Path.GetPathRoot(t), StringComparison.OrdinalIgnoreCase);
+            want = sameDrive ? DragDropEffects.Move : DragDropEffects.Copy;
+        }
+        if ((e.AllowedEffects & want) == 0)
+            want = (e.AllowedEffects & DragDropEffects.Copy) != 0 ? DragDropEffects.Copy
+                 : (e.AllowedEffects & DragDropEffects.Move) != 0 ? DragDropEffects.Move
+                 : DragDropEffects.None;
+        return want;
+    }
+
+    void Root_DragOver(object sender, DragEventArgs e)
+    {
+        // Files dragged over a rolled-up fence open it, so they can be dropped inside.
+        _collapseTimer.Stop();
+        if (CollapseMode && _shownCollapsed) SetShownCollapsed(false);
+        e.Effects = ComputeDrop(e, out _, out _);
+        Root.BorderBrush = e.Effects == DragDropEffects.None ? _normalBorder : DropBorder;
+        e.Handled = true;
+    }
+
+    void Root_DragLeave(object sender, DragEventArgs e)
+    {
+        Root.BorderBrush = _normalBorder;
+        ScheduleCollapse();
+    }
+
+    void Root_Drop(object sender, DragEventArgs e)
+    {
+        Root.BorderBrush = _normalBorder;
+        ScheduleCollapse();
+        var effect = ComputeDrop(e, out var src, out var target);
+        // For a move we do the work ourselves ("optimized move"), so the source must not delete anything.
+        e.Effects = effect == DragDropEffects.Move ? DragDropEffects.None : effect;
+        e.Handled = true;
+        if (effect == DragDropEffects.None) return;
+
+        // Run after the drop returns so the drag source (e.g. Explorer) is not blocked.
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (effect == DragDropEffects.Move) FileOps.Move(_hwnd, src, target);
+            else FileOps.Copy(_hwnd, src, target);
+            RefreshSoon();
+        });
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    static Brush Frozen(Brush b)
+    {
+        b.Freeze();
+        return b;
+    }
+
+    static DropShadowEffect MakeShadow()
+    {
+        var e = new DropShadowEffect { ShadowDepth = 0, BlurRadius = 5, Opacity = 0.75, Color = Colors.Black };
+        e.Freeze();
+        return e;
+    }
+}

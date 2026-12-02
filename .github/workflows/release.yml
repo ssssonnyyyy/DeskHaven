@@ -1,0 +1,27 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build installer
+        shell: powershell
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          .\installer\build.ps1
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: powershell
+        run: gh release create $env:GITHUB_REF_NAME (Get-Item dist\DeskHaven-Setup-*.exe).FullName --title "DeskHaven $env:GITHUB_REF_NAME" --generate-notes

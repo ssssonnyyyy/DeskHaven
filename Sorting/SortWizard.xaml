@@ -1,0 +1,142 @@
+<Window x:Class="DeskHaven.Sorting.SortWizard"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:DeskHaven"
+        Title="{local:Tr 'DeskHaven – Desktop sortieren'}" Width="820" Height="680" MinWidth="680" MinHeight="520"
+        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
+        Background="#FF1E1E1E" Foreground="#FFEDEDED">
+    <Window.Resources>
+        <Style x:Key="H1" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FF9A9A9A" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,0,0,10" />
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="#FFEDEDED" />
+            <Setter Property="Margin" Value="0,4" />
+        </Style>
+        <Style TargetType="RadioButton">
+            <Setter Property="Foreground" Value="#FFEDEDED" />
+            <Setter Property="Margin" Value="0,3" />
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="14,6" />
+            <Setter Property="Margin" Value="8,0,0,0" />
+            <Setter Property="MinWidth" Value="90" />
+        </Style>
+        <Style x:Key="Chip" TargetType="Border">
+            <Setter Property="Background" Value="#FF2D2D2D" />
+            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="Padding" Value="10,3" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+        </Style>
+    </Window.Resources>
+
+    <DockPanel Margin="24,18,24,18">
+        <!-- steps -->
+        <StackPanel x:Name="StepBar" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,16" />
+
+        <!-- buttons -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0" LastChildFill="False">
+            <Button x:Name="CloseBtn" DockPanel.Dock="Left" Margin="0" Content="{local:Tr 'Assistent beenden'}" Click="Close_Click" />
+            <Button x:Name="PrimaryBtn" DockPanel.Dock="Right" IsDefault="True" Click="Primary_Click" />
+            <Button x:Name="SkipBtn" DockPanel.Dock="Right" Content="{local:Tr 'Überspringen'}" Click="Skip_Click" />
+        </DockPanel>
+
+        <Grid>
+            <!-- intro -->
+            <StackPanel x:Name="IntroPage">
+                <TextBlock Style="{StaticResource H1}" Text="{local:Tr 'Desktop automatisch sortieren'}" />
+                <TextBlock Style="{StaticResource Hint}"
+                           Text="{local:Tr 'Der Assistent schaut sich alles auf deinem Desktop an und macht Vorschläge, Schritt für Schritt: erst Spiele (nach Genre), dann Programme (nach Zweck), dann Dateien (nach Typ). Bei jedem Schritt entscheidest du, ob und wie Havens erstellt werden. Du kannst jeden Eintrag umsortieren oder abwählen.'}" />
+                <TextBlock Style="{StaticResource Hint}"
+                           Text="{local:Tr 'Die Dateien werden in die Ordner der Havens verschoben, nicht gelöscht. Am Ende und im Taskleisten-Menü kannst du alles rückgängig machen.'}" />
+                <CheckBox x:Name="OnlineBox" IsChecked="True" Content="{local:Tr 'Spiele-Genres online erkennen (Steam)'}" />
+                <TextBlock Style="{StaticResource Hint}" Margin="24,0,0,8"
+                           Text="{local:Tr 'Schickt nur die Namen bzw. Steam-Nummern der Spiele an den Steam-Shop und an SteamSpy, um Genres wie Shooter oder Rennspiel zu bestimmen. Ohne das wird nur eine eingebaute Liste bekannter Spiele genutzt.'}" />
+                <CheckBox x:Name="PublicBox" IsChecked="True" Content="{local:Tr 'Auch den gemeinsamen Desktop aller Benutzer einbeziehen'}" />
+                <TextBlock Style="{StaticResource Hint}" Margin="24,0,0,8"
+                           Text="{local:Tr 'Viele Installationsprogramme legen ihre Verknüpfungen dort ab. Zum Verschieben fragt Windows einmal nach Administratorrechten.'}" />
+                <StackPanel x:Name="ResortPanel">
+                    <TextBlock Text="{local:Tr 'Bestehende Havens neu sortieren'}" FontWeight="SemiBold" Margin="0,12,0,4" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6"
+                               Text="{local:Tr 'Die Inhalte der angehakten Havens kommen mit in die Vorschläge und werden neu verteilt. Was du in einem Schritt überspringst, bleibt in seinem Haven.'}" />
+                    <WrapPanel x:Name="HavenChecks" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- progress -->
+            <StackPanel x:Name="ProgressPage" Visibility="Collapsed" VerticalAlignment="Center">
+                <TextBlock x:Name="ProgressText" Style="{StaticResource H1}" TextAlignment="Center" />
+                <ProgressBar x:Name="Progress" Height="6" Margin="60,12" IsIndeterminate="True" />
+                <TextBlock x:Name="ProgressHint" Style="{StaticResource Hint}" TextAlignment="Center" />
+            </StackPanel>
+
+            <!-- one section: games, programs or files -->
+            <DockPanel x:Name="SectionPage" Visibility="Collapsed">
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBlock x:Name="SectionTitle" Style="{StaticResource H1}" />
+                    <TextBlock x:Name="SectionHint" Style="{StaticResource Hint}" />
+                    <WrapPanel Margin="0,0,0,4">
+                        <StackPanel Margin="0,0,32,0">
+                            <RadioButton x:Name="ModePerGroup" GroupName="Mode" Checked="Mode_Changed" />
+                            <RadioButton x:Name="ModeTabs" GroupName="Mode" Checked="Mode_Changed" />
+                        </StackPanel>
+                        <StackPanel>
+                            <RadioButton x:Name="ModeSingle" GroupName="Mode" Checked="Mode_Changed" />
+                            <RadioButton x:Name="ModeSkip" GroupName="Mode" Checked="Mode_Changed" />
+                        </StackPanel>
+                    </WrapPanel>
+                    <CheckBox x:Name="MergeBox" IsChecked="True" Click="Mode_Changed" />
+                    <TextBlock Text="{local:Tr 'Vorschau:'}" Foreground="#FF9A9A9A" Margin="0,10,0,6" />
+                    <WrapPanel x:Name="Preview" Margin="0,0,0,8" />
+                </StackPanel>
+                <ListBox x:Name="ItemsList" Background="#FF181818" BorderBrush="#FF333333" Foreground="#FFEDEDED"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Padding" Value="4,2" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="28" />
+                                    <ColumnDefinition Width="30" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="210" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox IsChecked="{Binding Include}" VerticalAlignment="Center" Margin="0" />
+                                <Image Grid.Column="1" Source="{Binding Icon}" Width="22" Height="22" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="4,0">
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Source}" FontSize="11" Foreground="#FF8A8A8A" />
+                                </StackPanel>
+                                <ComboBox Grid.Column="3" IsEditable="True" VerticalAlignment="Center"
+                                          ItemsSource="{Binding DataContext.GroupOptions, RelativeSource={RelativeSource AncestorType=Window}}"
+                                          Text="{Binding Group, UpdateSourceTrigger=LostFocus}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+
+            <!-- result -->
+            <StackPanel x:Name="ResultPage" Visibility="Collapsed">
+                <TextBlock x:Name="ResultTitle" Style="{StaticResource H1}" />
+                <TextBlock x:Name="ResultText" Style="{StaticResource Hint}" Foreground="#FFEDEDED" />
+                <Button x:Name="UndoBtn" HorizontalAlignment="Left" Margin="0,10,0,0" Content="{local:Tr 'Alles rückgängig machen'}" Click="Undo_Click" />
+                <Button x:Name="ResortBtn" HorizontalAlignment="Left" Margin="0,10,0,0" Visibility="Collapsed"
+                        Content="{local:Tr 'Bestehende Havens neu sortieren…'}" Click="Resort_Click" />
+            </StackPanel>
+        </Grid>
+    </DockPanel>
+</Window>
