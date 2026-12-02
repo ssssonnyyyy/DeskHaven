@@ -12,6 +12,8 @@ Desktop-Organizer für Windows 10/11: Havens bündeln Dateien und Verknüpfungen
 
 Die [Kurzanleitung mit Screenshots](docs/ANLEITUNG.md) erklärt die Bedienung.
 
+English: [Quick guide with screenshots](docs/GUIDE.en.md)
+
 ![DeskHaven](docs/bilder/uebersicht.png)
 
 ## Installieren

@@ -1,5 +1,7 @@
 # DeskHaven – Kurzanleitung
 
+[English](GUIDE.en.md)
+
 ![Übersicht: Havens, Media-Player und Kalender](bilder/uebersicht.png)
 
 *Alle Bilder zeigen erfundene Beispieldaten.*
