@@ -10,6 +10,10 @@ Desktop-Organizer für Windows 10/11: Havens bündeln Dateien und Verknüpfungen
 - Widgets: Media-Player (Spotify, Browser, VLC …) und Kalender (iCal-Adresse, nur lesen)
 - Deutsch und Englisch
 
+Die [Kurzanleitung mit Screenshots](docs/ANLEITUNG.md) erklärt die Bedienung.
+
+![DeskHaven](docs/bilder/uebersicht.png)
+
 ## Installieren
 
 `DeskHaven-Setup-<Version>.exe` aus den Releases laden und ausführen. Keine Administratorrechte nötig, Autostart ist im Installer wählbar.

@@ -96,10 +96,10 @@
         <TextBlock Style="{StaticResource Heading}" Text="{local:Tr 'Ordner'}" />
         <TextBlock Style="{StaticResource Hint}" Margin="0,-4,0,4"
                    Text="{local:Tr 'Jedes DeskHaven ist ein Ordner im DeskHaven-Ordner. Neuer Ordner dort = neues DeskHaven, umbenennen = neuer Titel, löschen = DeskHaven weg (wiederherstellbar über das Taskleisten-Symbol).'}" />
-        <StackPanel Orientation="Horizontal">
-            <Button Content="{local:Tr 'DeskHaven-Ordner im Explorer öffnen'}" Click="OpenRoot_Click" />
-            <Button Content="{local:Tr 'Desktop automatisch sortieren…'}" Click="Sort_Click" />
-        </StackPanel>
+        <WrapPanel>
+            <Button Margin="0,0,8,6" Content="{local:Tr 'DeskHaven-Ordner im Explorer öffnen'}" Click="OpenRoot_Click" />
+            <Button Margin="0,0,8,6" Content="{local:Tr 'Desktop automatisch sortieren…'}" Click="Sort_Click" />
+        </WrapPanel>
 
         <Button Content="{local:Tr 'Schließen'}" IsCancel="True" HorizontalAlignment="Right" Margin="0,20,0,0" Click="Close_Click" />
     </StackPanel>
