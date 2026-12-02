@@ -85,6 +85,8 @@ internal static class L
         ["Beschriftung anzeigen"] = "Show labels",
         ["Titelposition"] = "Title position",
         ["Medien"] = "Media",
+        ["Wieder verbinden"] = "Connect again",
+        ["Verbindung lösen"] = "Disconnect",
         ["Am Bildschirmrand automatisch einklappen"] = "Roll up automatically at the screen edge",
         ["Kalender"] = "Calendar",
         ["Neuer Kalender"] = "New calendar",

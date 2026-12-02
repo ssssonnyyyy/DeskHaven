@@ -203,6 +203,8 @@ public partial class FenceWindow : Window
         Root.BorderBrush = _normalBorder;
         Sheen.Visibility = look.Sheen ? Visibility.Visible : Visibility.Collapsed;
         Sheen.CornerRadius = look.Outer;
+        Sheen.Background = look.SheenBrush;
+        LinkIcon.Stroke = look.TitleForeground;
 
         TitleBar.Margin = look.TitleMargin;
         TitleBar.Background = look.TitleBackground;
@@ -319,6 +321,7 @@ public partial class FenceWindow : Window
     bool CollapseMode => Config.Collapsed || (EdgeDocking && !string.IsNullOrEmpty(Config.Dock));
     // Docked at the bottom, or the title is at the bottom: rolls up/down towards the bottom edge.
     bool AnchorBottom => Config.Dock == "Bottom" || (Config.Dock != "Top" && _titleBottomShown);
+    internal bool IsShownCollapsed => _shownCollapsed;
     int CollapsedHeightPx => (int)Math.Round(_look.CollapsedHeight * Scale);
 
     void SetShownCollapsed(bool collapse)
@@ -392,6 +395,27 @@ public partial class FenceWindow : Window
     {
         _collapseTimer.Stop();
         if (CollapseMode && _shownCollapsed) SetShownCollapsed(false);
+        UpdateLinkButton();
+    }
+
+    // two chain links; the broken one has a gap with a slash
+    const string LinkedIcon = "M6,10 L10,6 M7,4 L9,2 A3,3 0 0 1 14,7 L12,9 M9,12 L7,14 A3,3 0 0 1 2,9 L4,7";
+    const string UnlinkedIcon = "M7,4 L9,2 A3,3 0 0 1 14,7 L12,9 M9,12 L7,14 A3,3 0 0 1 2,9 L4,7 M3,3 L13,13";
+
+    void UpdateLinkButton()
+    {
+        bool show = S.SnapToFences && !Config.Locked && (Config.Detached || _manager.HasNeighbour(this));
+        LinkButton.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (!show) return;
+        LinkIcon.Data = Geometry.Parse(Config.Detached ? UnlinkedIcon : LinkedIcon);
+        LinkButton.ToolTip = Config.Detached ? L.T("Wieder verbinden") : L.T("Verbindung lösen");
+    }
+
+    void LinkButton_Click(object sender, RoutedEventArgs e)
+    {
+        Config.Detached = !Config.Detached;
+        UpdateLinkButton();
+        _manager.SaveSoon();
     }
 
     /// <summary>After moving: snap to an outer screen edge and dock there, or undock.</summary>
@@ -521,6 +545,7 @@ public partial class FenceWindow : Window
     void Window_MouseLeave(object sender, MouseEventArgs e)
     {
         if (_resizeEdge == Edge.None) Cursor = null;
+        LinkButton.Visibility = Visibility.Collapsed;
         ScheduleCollapse();
     }
 
@@ -652,6 +677,16 @@ public partial class FenceWindow : Window
         }
         else if (EdgeDocking) UpdateDock();
         else Undock();
+        if (group.Count == 0)
+        {
+            Config.Detached = false; // moved: it may connect again where it lands
+            if (S.SnapToFences && !_shownCollapsed && string.IsNullOrEmpty(Config.Dock))
+            {
+                var r = _manager.MatchNeighbourSize(this, GetRect());
+                SetWindowPos(_hwnd, IntPtr.Zero, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+            UpdateLinkButton();
+        }
         _manager.SaveSoon();
     }
 

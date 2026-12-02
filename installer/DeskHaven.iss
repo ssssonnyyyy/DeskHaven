@@ -20,6 +20,10 @@ OutputBaseFilename=DeskHaven-Setup-{#Version}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\Assets\DeskHaven.ico
+WizardImageFile=..\Assets\wizard-large.png
+WizardSmallImageFile=..\Assets\wizard-small.png
+DisableWelcomePage=no
 UninstallDisplayIcon={app}\DeskHaven.exe
 ; same name as the app's single-instance mutex: setup asks to close a running DeskHaven
 AppMutex=Local\DeskHaven.SingleInstance

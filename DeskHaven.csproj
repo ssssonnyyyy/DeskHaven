@@ -13,10 +13,16 @@
     <AssemblyName>DeskHaven</AssemblyName>
     <RootNamespace>DeskHaven</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\DeskHaven.ico</ApplicationIcon>
     <PlatformTarget>x64</PlatformTarget>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <!-- DPI awareness comes from app.manifest (WPF); the WinForms hint does not apply. -->
     <NoWarn>$(NoWarn);WFAC010</NoWarn>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- the same icon again, so the tray can pick the frame that matches the screen scaling -->
+    <EmbeddedResource Include="Assets\DeskHaven.ico" LogicalName="DeskHaven.ico" />
+  </ItemGroup>
 
 </Project>

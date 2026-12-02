@@ -220,14 +220,7 @@
             </Grid.RowDefinitions>
 
             <!-- Glass highlight (Kristall design) -->
-            <Border x:Name="Sheen" Grid.RowSpan="3" IsHitTestVisible="False" Visibility="Collapsed">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="#38FFFFFF" Offset="0" />
-                        <GradientStop Color="#00FFFFFF" Offset="0.45" />
-                    </LinearGradientBrush>
-                </Border.Background>
-            </Border>
+            <Border x:Name="Sheen" Grid.RowSpan="3" IsHitTestVisible="False" Visibility="Collapsed" />
 
             <!-- The whole title row is the drag handle -->
             <Grid x:Name="TitleArea" Background="Transparent"
@@ -239,6 +232,12 @@
                                    TextTrimming="CharacterEllipsis" />
                         <StackPanel x:Name="TabStrip" Orientation="Horizontal" VerticalAlignment="Center"
                                     Margin="6,0" Visibility="Collapsed" ClipToBounds="True" />
+                        <!-- shown on hover while this fence touches others -->
+                        <Button x:Name="LinkButton" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                Width="22" Height="20" Margin="0,0,6,0" Background="Transparent" Style="{StaticResource HavenButton}" Click="LinkButton_Click">
+                            <Path x:Name="LinkIcon" Width="13" Height="13" Stretch="Uniform" StrokeThickness="1.5"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        </Button>
                         <TextBox x:Name="TitleEdit" Visibility="Collapsed" Margin="6,3" VerticalContentAlignment="Center"
                                  HorizontalContentAlignment="Center" Background="#FF202020" Foreground="White"
                                  CaretBrush="White" BorderBrush="#FF5AA0FF"

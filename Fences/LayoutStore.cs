@@ -56,6 +56,8 @@ public sealed class FenceConfig
     public string Dock { get; set; } = "";
     /// <summary>This fence never docks and rolls up at a screen edge.</summary>
     public bool NoEdgeDock { get; set; }
+    /// <summary>Released from its neighbours until it is moved the next time.</summary>
+    public bool Detached { get; set; }
 
     // Per-fence look; null = use the global setting.
     public string? Style { get; set; }

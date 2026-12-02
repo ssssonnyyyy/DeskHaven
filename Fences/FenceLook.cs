@@ -43,6 +43,7 @@ public sealed class FenceLook
     public FontWeight TitleWeight = FontWeights.SemiBold;
     public HorizontalAlignment TitleAlign = HorizontalAlignment.Center;
     public bool Uppercase, TextShadow, TitleShadow, Sheen;
+    public Brush SheenBrush = Brushes.Transparent;
 
     // Scroll bar: a thin thumb that widens under the mouse, no arrows.
     public Brush ScrollThumb = Brushes.Gray, ScrollThumbHover = Brushes.White, ScrollTrack = Brushes.Transparent;
@@ -141,15 +142,17 @@ public sealed class FenceLook
 
             case Kristall:
             {
-                var top = Mix(c, white, 0.30);
-                var mid = Mix(c, white, 0.12);
+                var top = Mix(c, white, 0.09);
+                var mid = Mix(c, white, 0.03);
+                var tint = Mix(c, white, 0.45); // highlights are a lighter shade of the chosen color
                 L.Outer = new CornerRadius(16);
                 L.TitleCorners = new CornerRadius(15, 15, 0, 0);
                 L.TitleCornersCollapsed = new CornerRadius(15);
                 L.ItemCorner = new CornerRadius(10);
                 L.BorderThickness = new Thickness(1);
                 L.Background = V((Bg(top, bgA * 0.80), 0), (Bg(mid, bgA * 0.60), 0.18), (Bg(c, bgA * 0.45), 1));
-                L.Border = V((A(white, 0xB0), 0), (A(white, 0x30), 0.5), (A(white, 0x60), 1)); // light rim
+                L.Border = V((A(tint, 0xC0), 0), (A(tint, 0x40), 0.5), (A(tint, 0x78), 1)); // light rim
+                L.SheenBrush = V((A(tint, 0x40), 0), (A(tint, 0x00), 0.45));
                 L.TitleBackground = B(Bg(white, 0));
                 L.TitleRowHeight = 30;
                 L.TitleFontSize = 13;

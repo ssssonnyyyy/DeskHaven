@@ -234,16 +234,52 @@ public sealed class FenceManager
         var result = new List<FenceWindow>();
         var seen = new HashSet<FenceWindow> { start };
         var queue = new Queue<FenceWindow>();
+        if (start.Config.Detached) return result;
         queue.Enqueue(start);
         while (queue.Count > 0)
         {
             var a = queue.Dequeue();
             foreach (var b in _windows)
             {
-                if (seen.Contains(b) || b.IsLocked || !Touching(rects[a], rects[b])) continue;
+                if (seen.Contains(b) || b.IsLocked || b.Config.Detached || !Touching(rects[a], rects[b])) continue;
                 seen.Add(b);
                 result.Add(b);
                 queue.Enqueue(b);
+            }
+        }
+        return result;
+    }
+
+    internal bool HasNeighbour(FenceWindow w)
+    {
+        var r = w.GetRect();
+        return _windows.Any(o => o != w && Touching(r, o.GetRect()));
+    }
+
+    /// <summary>
+    /// A fence dropped next to another takes over its height (side by side) or width (above/below)
+    /// if the two are already similar; the closest match wins. Differences over a third stay.
+    /// </summary>
+    internal RECT MatchNeighbourSize(FenceWindow w, RECT r)
+    {
+        RECT result = r;
+        double bestX = 1.0 / 3, bestY = 1.0 / 3;
+        foreach (var other in _windows)
+        {
+            if (other == w || other.IsShownCollapsed) continue;
+            var o = other.GetRect();
+            if (!Touching(r, o)) continue;
+            bool sideBySide = r.Top < o.Bottom && o.Top < r.Bottom &&
+                              (Math.Abs(r.Right - o.Left) <= 3 || Math.Abs(o.Right - r.Left) <= 3);
+            if (sideBySide)
+            {
+                double diff = Math.Abs((r.Bottom - r.Top) - (o.Bottom - o.Top)) / (double)(o.Bottom - o.Top);
+                if (diff < bestY) { bestY = diff; result.Top = o.Top; result.Bottom = o.Bottom; }
+            }
+            else
+            {
+                double diff = Math.Abs((r.Right - r.Left) - (o.Right - o.Left)) / (double)(o.Right - o.Left);
+                if (diff < bestX) { bestX = diff; result.Left = o.Left; result.Right = o.Right; }
             }
         }
         return result;

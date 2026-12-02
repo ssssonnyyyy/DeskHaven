@@ -77,12 +77,18 @@ internal sealed class TrayIcon : IDisposable
 
         _icon = new NotifyIcon
         {
-            Icon = SystemIcons.Application,
+            Icon = LoadIcon(),
             Text = "DeskHaven",
             ContextMenuStrip = menu,
             Visible = true,
         };
         _icon.DoubleClick += (_, _) => manager.OpenSettings();
+    }
+
+    static Icon LoadIcon()
+    {
+        using var stream = typeof(TrayIcon).Assembly.GetManifestResourceStream("DeskHaven.ico")!;
+        return new Icon(stream, SystemInformation.SmallIconSize);
     }
 
     static void OpenFolder(string path)

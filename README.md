@@ -1,3 +1,5 @@
+<img src="Assets/logo.png" width="96" alt="DeskHaven Logo">
+
 # DeskHaven
 
 Desktop-Organizer für Windows 10/11: Havens bündeln Dateien und Verknüpfungen direkt auf dem Desktop.
