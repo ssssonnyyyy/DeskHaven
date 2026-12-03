@@ -75,6 +75,27 @@ public sealed class FenceManager
 
     // ------------------------------------------------------------------ create / remove / restore
 
+    /// <summary>Several new fences at once (e.g. no stored layout) must not pile up: tile them.</summary>
+    internal void MoveToFreeSpot(FenceWindow window)
+    {
+        var r = window.GetRect();
+        var others = _windows.Where(w => w != window).Select(w => w.GetRect()).ToList();
+        bool Free(int x, int y, int width, int height) =>
+            others.All(o => x >= o.Right || x + width <= o.Left || y >= o.Bottom || y + height <= o.Top);
+
+        int w = r.Right - r.Left, h = r.Bottom - r.Top;
+        if (Free(r.Left, r.Top, w, h)) return;
+        DesktopLayer.MonitorRects(new POINT { X = r.Left, Y = r.Top }, out _, out var wa);
+        const int gap = 8;
+        for (int y = wa.Top + gap; y + h <= wa.Bottom; y += h + gap)
+            for (int x = wa.Left + gap; x + w <= wa.Right; x += w + gap)
+                if (Free(x, y, w, h))
+                {
+                    SetWindowPos(window.Hwnd, IntPtr.Zero, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+                    return;
+                }
+    }
+
     /// <summary>Creates a fence. Without a folder, a new one is created in the DeskHaven folder.</summary>
     public void CreateFence(string? folder, string? title = null) => CreateFence(folder, title, null);
 

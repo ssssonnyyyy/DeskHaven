@@ -293,6 +293,7 @@ public partial class FenceWindow : Window
         {
             DesktopLayer.PlaceNearCursor(_hwnd, Config.Widget == "Media" ? 360 : 340,
                 Config.Widget == "Media" ? 170 : Config.IsWidget ? 360 : 240);
+            _manager.MoveToFreeSpot(this);
             _manager.SaveSoon();
         }
         if (CollapseMode) SetShownCollapsed(true);

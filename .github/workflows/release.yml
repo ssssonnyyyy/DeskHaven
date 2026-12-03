@@ -25,3 +25,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: powershell
         run: gh release create $env:GITHUB_REF_NAME (Get-Item dist\DeskHaven-Setup-*.exe).FullName --title "DeskHaven $env:GITHUB_REF_NAME" --generate-notes
+
+      # public copy of the installer, this is what the app updates from
+      - name: Publish installer to the public releases repository
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        shell: powershell
+        run: gh release create $env:GITHUB_REF_NAME (Get-Item dist\DeskHaven-Setup-*.exe).FullName --repo ssssonnyyyy/DeskHaven-Releases --title "DeskHaven $env:GITHUB_REF_NAME" --notes "DeskHaven $env:GITHUB_REF_NAME"

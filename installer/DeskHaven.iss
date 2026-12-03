@@ -52,7 +52,25 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 ; remove the entry on uninstall, even if it was switched on later inside the app
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "DeskHaven"; Flags: dontcreatekey uninsdeletevalue
 
+[Code]
+// Update started by the app itself (/RELAUNCH): wait until that instance has closed.
+function IsRelaunch: Boolean;
+begin
+  Result := Pos('/RELAUNCH', Uppercase(GetCmdTail)) > 0;
+end;
+
+function InitializeSetup: Boolean;
+var
+  I: Integer;
+begin
+  if IsRelaunch then
+    for I := 1 to 100 do
+      if CheckForMutexes('Local\DeskHaven.SingleInstance') then Sleep(200);
+  Result := True;
+end;
+
 [Run]
+Filename: "{app}\DeskHaven.exe"; Flags: nowait; Check: IsRelaunch
 Filename: "{app}\DeskHaven.exe"; Description: "{cm:LaunchProgram,DeskHaven}"; Flags: nowait postinstall skipifsilent
 
 ; Settings (%APPDATA%\DeskHaven) and the files in %USERPROFILE%\DeskHaven are never removed.

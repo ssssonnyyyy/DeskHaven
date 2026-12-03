@@ -50,6 +50,10 @@ public partial class App : Application
             Shutdown();
         });
         if (e.Args.Contains("--sort")) _manager.OpenSortWizard();
+        _ = Updater.RunAsync(
+            () => Windows.OfType<Window>().Any(w => w.IsVisible && w is not FenceWindow),
+            () => Autostart.IsEnabled(),
+            () => { _manager.PrepareExit(); Shutdown(); });
     }
 
     protected override void OnExit(ExitEventArgs e)

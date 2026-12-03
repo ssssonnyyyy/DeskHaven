@@ -14,6 +14,10 @@
 
 DeskHaven then sits as an icon next to the clock. Right-click it for the menu, double-click it for the settings.
 
+## Updates
+
+Shortly after start DeskHaven checks once for a new version, downloads it from [DeskHaven-Releases](https://github.com/ssssonnyyyy/DeskHaven-Releases/releases), installs it in the background and restarts.
+
 ## Havens
 
 A haven is a window on the desktop that shows a folder inside `DeskHaven` in your user folder.

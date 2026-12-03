@@ -14,6 +14,10 @@
 
 DeskHaven sitzt danach mit einem Symbol neben der Uhr. Rechtsklick darauf öffnet das Menü, Doppelklick die Einstellungen.
 
+## Updates
+
+DeskHaven prüft einmal kurz nach dem Start, ob es eine neue Version gibt, lädt sie von [DeskHaven-Releases](https://github.com/ssssonnyyyy/DeskHaven-Releases/releases), installiert sie im Hintergrund und startet neu.
+
 ## Havens
 
 Ein Haven ist ein Fenster auf dem Desktop, das einen Ordner unter `DeskHaven` in deinem Benutzerordner zeigt.
