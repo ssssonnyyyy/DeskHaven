@@ -37,6 +37,13 @@ public sealed class FenceItem : INotifyPropertyChanged
         set { _icon = value; OnChanged(); }
     }
 
+    ImageSource? _cover;
+    public ImageSource? Cover
+    {
+        get => _cover;
+        set { _cover = value; OnChanged(); }
+    }
+
     bool _isEditing;
     public bool IsEditing
     {

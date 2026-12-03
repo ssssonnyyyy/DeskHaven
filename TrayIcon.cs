@@ -19,6 +19,11 @@ internal sealed class TrayIcon : IDisposable
         var newForFolder = new ToolStripMenuItem("", null, (_, _) => manager.CreateFenceForPickedFolder());
         var newMedia = new ToolStripMenuItem("", null, (_, _) => manager.CreateWidget("Media"));
         var newCalendar = new ToolStripMenuItem("", null, (_, _) => manager.CreateWidget("Calendar"));
+        var widgets = new ToolStripMenuItem("");
+        var extra = new[] { ("Inbox", "Eingang"), ("Clock", "Uhr"), ("Note", "Notiz"), ("System", "System") }
+            .Select(w => (Item: new ToolStripMenuItem("", null, (_, _) => manager.CreateWidget(w.Item1)), Text: w.Item2)).ToArray();
+        widgets.DropDownItems.AddRange(extra.Select(x => (ToolStripItem)x.Item).ToArray());
+        var search = new ToolStripMenuItem("", null, (_, _) => manager.OpenQuickSearch());
         var lockAll = new ToolStripMenuItem("", null, (_, _) => manager.SetAllLocked(!manager.AllLocked));
         var removed = new ToolStripMenuItem("");
         removed.DropDownItems.Add("-"); // makes the submenu arrow show up
@@ -38,7 +43,7 @@ internal sealed class TrayIcon : IDisposable
 
         menu.Items.AddRange(new ToolStripItem[]
         {
-            newFence, newForFolder, newMedia, newCalendar, lockAll, removed, new ToolStripSeparator(),
+            search, newFence, newForFolder, newMedia, newCalendar, widgets, lockAll, removed, new ToolStripSeparator(),
             sort, undoSort, new ToolStripSeparator(),
             settings, openRoot, new ToolStripSeparator(), quit,
         });
@@ -46,6 +51,10 @@ internal sealed class TrayIcon : IDisposable
         // Texts are set on every opening, so a language change applies right away.
         menu.Opening += (_, _) =>
         {
+            search.Text = L.T("Schnellsuche");
+            search.ShortcutKeyDisplayString = manager.Settings.QuickSearch ? L.T("Strg+Alt+Leertaste") : "";
+            widgets.Text = L.T("Weitere Widgets");
+            foreach (var (item, text) in extra) item.Text = L.T(text);
             newFence.Text = L.T("Neues DeskHaven");
             newForFolder.Text = L.T("Neues DeskHaven für vorhandenen Ordner…");
             newMedia.Text = L.T("Neuer Media-Player");

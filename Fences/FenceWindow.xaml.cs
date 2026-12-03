@@ -1,3 +1,4 @@
+using DeskHaven.Extras;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -25,13 +26,13 @@ public partial class FenceWindow : Window
               CmdNewFence = 0x8005, CmdRemoveFence = 0x8006, CmdLock = 0x8007, CmdCollapse = 0x8008,
               CmdDetachTab = 0x8009, CmdSettings = 0x800A, CmdLabels = 0x800B, CmdCustomColor = 0x800C,
               CmdColorDefault = 0x800D, CmdStyleDefault = 0x800E, CmdOpacityDefault = 0x800F, CmdIconDefault = 0x8010,
-              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017,
+              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C,
               CmdOpacityBase = 0x8100, CmdStyleBase = 0x8200, CmdColorBase = 0x8300, CmdIconBase = 0x8400,
               CmdSortBase = 0x8500;
 
     static readonly int[] OpacitySteps = { 0, 15, 30, 45, 60, 75, 90, 100 };
     static readonly (string Id, string Name)[] SortModes =
-        { ("Name", "Name"), ("Typ", "Typ"), ("Datum", "Änderungsdatum (neueste zuerst)"), ("Größe", "Größe (größte zuerst)") };
+        { ("Name", "Name"), ("Typ", "Typ"), ("Datum", "Änderungsdatum (neueste zuerst)"), ("Größe", "Größe (größte zuerst)"), ("Gespielt", "Zuletzt gespielt") };
 
     static readonly Brush DropBorder = Frozen(new SolidColorBrush(Color.FromArgb(0xCC, 0x5A, 0xA0, 0xFF)));
     static readonly DropShadowEffect Shadow = MakeShadow();
@@ -86,7 +87,7 @@ public partial class FenceWindow : Window
     FenceTab Tab => Config.Tabs[Math.Clamp(Config.ActiveTab, 0, Config.Tabs.Count - 1)];
     GlobalSettings S => _manager.Settings;
     string EffStyle => Config.Style ?? S.Style;
-    Color EffColor => FenceLook.ParseColor(Config.Color ?? S.Color, Color.FromRgb(0x16, 0x16, 0x16));
+    Color EffColor => FenceLook.ParseColor(Config.Color ?? _manager.WallpaperHex ?? S.Color, Color.FromRgb(0x16, 0x16, 0x16));
     int EffOpacity => Config.Opacity ?? S.Opacity;
     int EffIconSize => Config.IconSize ?? S.IconSize;
     bool EffLabels => Config.ShowLabels ?? S.ShowLabels;
@@ -113,6 +114,10 @@ public partial class FenceWindow : Window
         {
             "Media" => new MediaView(),
             "Calendar" => new CalendarView(),
+            "Inbox" => new InboxView(manager.HavenFolders),
+            "Clock" => new ClockView(),
+            "Note" => new NoteView(config, manager.SaveSoon),
+            "System" => new SystemView(),
             _ => null,
         };
         WidgetHost.Content = widget;
@@ -227,7 +232,10 @@ public partial class FenceWindow : Window
         Resources["ItemCorner"] = look.ItemCorner;
         double icon = EffIconSize;
         Resources["IconSize"] = icon;
-        Resources["ItemWidth"] = labels ? Math.Max(76, icon + 36) : icon + 14;
+        Resources["CoverWidth"] = icon * 2;
+        Resources["CoverHeight"] = icon * 3;
+        Items.ItemTemplate = (DataTemplate)FindResource(Config.CoverView ? "CoverTemplate" : "ItemTemplate");
+        Resources["ItemWidth"] = Config.CoverView ? icon * 2 + 12 : labels ? Math.Max(76, icon + 36) : icon + 14;
         Resources["LabelVisibility"] = labels ? Visibility.Visible : Visibility.Collapsed;
 
         UpdateTitle();
@@ -291,8 +299,17 @@ public partial class FenceWindow : Window
             SetWindowPos(_hwnd, IntPtr.Zero, Config.X, Config.Y, Config.Width, Config.Height, SWP_NOZORDER | SWP_NOACTIVATE);
         else
         {
-            DesktopLayer.PlaceNearCursor(_hwnd, Config.Widget == "Media" ? 360 : 340,
-                Config.Widget == "Media" ? 170 : Config.IsWidget ? 360 : 240);
+            var (width, height) = Config.Widget switch
+            {
+                "Media" => (360, 170),
+                "Clock" => (260, 150),
+                "System" => (280, 190),
+                "Note" => (300, 220),
+                "Inbox" => (360, 380),
+                "" => (340, 240),
+                _ => (340, 360),
+            };
+            DesktopLayer.PlaceNearCursor(_hwnd, width, height);
             _manager.MoveToFreeSpot(this);
             _manager.SaveSoon();
         }
@@ -807,6 +824,8 @@ public partial class FenceWindow : Window
         }
 
         Comparison<FenceItem> byName = (a, b) => StrCmpLogicalW(a.DisplayName, b.DisplayName);
+        var played = new Dictionary<string, DateTime>();
+        DateTime Played(FenceItem i) => played.TryGetValue(i.Path, out var t) ? t : played[i.Path] = GameInfo.LastPlayed(i.Path);
         Comparison<FenceItem> cmp = Tab.SortBy switch
         {
             "Typ" => (a, b) =>
@@ -816,6 +835,11 @@ public partial class FenceWindow : Window
             },
             "Datum" => (a, b) => b.Stamp.CompareTo(a.Stamp),
             "Größe" => (a, b) => b.Length.CompareTo(a.Length),
+            "Gespielt" => (a, b) =>
+            {
+                int c = Played(b).CompareTo(Played(a));
+                return c != 0 ? c : byName(a, b);
+            },
             _ => byName,
         };
         entries.Sort((a, b) => a.IsDirectory != b.IsDirectory ? (a.IsDirectory ? -1 : 1) : cmp(a, b));
@@ -828,6 +852,17 @@ public partial class FenceWindow : Window
         else EmptyHint.Visibility = Visibility.Collapsed;
 
         LoadIcons(entries);
+        if (Config.CoverView) LoadCovers(entries);
+    }
+
+    void LoadCovers(List<FenceItem> entries)
+    {
+        int px = (int)Math.Ceiling(EffIconSize * 2 * VisualTreeHelper.GetDpi(this).DpiScaleX);
+        foreach (var it in entries)
+        {
+            var item = it;
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, () => item.Cover = GameInfo.Cover(item.Path, px));
+        }
     }
 
     void ShowHint(string text)
@@ -860,15 +895,8 @@ public partial class FenceWindow : Window
 
     void Open(FenceItem it)
     {
-        try
-        {
-            Process.Start(new ProcessStartInfo(it.Path) { UseShellExecute = true, WorkingDirectory = Tab.Folder });
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(this, L.F("„{0}“ konnte nicht geöffnet werden.\n\n{1}", it.DisplayName, ex.Message), "DeskHaven",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
+        LaunchLog.Open(it.Path);
+        if (Tab.SortBy == "Gespielt") RefreshSoon();
     }
 
     /// <summary>Delete with the deletion protection: ask first, and only ever to the recycle bin.</summary>
@@ -1102,6 +1130,7 @@ public partial class FenceWindow : Window
             new(0, L.T("Symbole"), Sub: iconSub),
             new(0, L.T("Titelposition"), Sub: titleSub),
             new(0, L.T("Sortieren nach"), Sub: sortSub),
+            new(CmdCoverView, L.T("Spiele-Cover anzeigen"), Config.CoverView),
             MenuEntry.Separator,
             new(CmdRenameFence, Config.Tabs.Count > 1 ? L.T("Tab umbenennen") : Config.IsWidget ? L.T("Widget umbenennen") : L.T("DeskHaven umbenennen")),
         };
@@ -1116,6 +1145,13 @@ public partial class FenceWindow : Window
             new MenuEntry(CmdNewFence, L.T("Neues DeskHaven")),
             new MenuEntry(CmdNewMedia, L.T("Neuer Media-Player")),
             new MenuEntry(CmdNewCalendar, L.T("Neuer Kalender")),
+            new MenuEntry(0, L.T("Weitere Widgets"), Sub: new List<MenuEntry>
+            {
+                new(CmdNewInbox, L.T("Eingang")),
+                new(CmdNewClock, L.T("Uhr")),
+                new(CmdNewNote, L.T("Notiz")),
+                new(CmdNewSystem, L.T("System")),
+            }),
             new MenuEntry(CmdSettings, L.T("Einstellungen…")),
             new MenuEntry(CmdRemoveFence, removeBlocked ? L.T("DeskHaven entfernen (gesperrt)") : Config.IsWidget ? L.T("Widget entfernen…") : L.T("DeskHaven entfernen…"), Enabled: !removeBlocked),
         });
@@ -1123,7 +1159,7 @@ public partial class FenceWindow : Window
         {
             // a widget has no folder, icons or sort order
             custom.RemoveAll(m => ReferenceEquals(m.Sub, iconSub) || ReferenceEquals(m.Sub, sortSub) ||
-                                  m.Id is CmdChangeFolder or CmdOpenFolder or CmdRefresh);
+                                  m.Id is CmdChangeFolder or CmdOpenFolder or CmdRefresh or CmdCoverView);
             if (Config.Widget == "Calendar")
                 custom.InsertRange(0, new[] { new MenuEntry(CmdCalendarSetup, L.T("Kalender einrichten…")), new MenuEntry(CmdRefresh, L.T("Aktualisieren")), MenuEntry.Separator });
         }
@@ -1182,6 +1218,15 @@ public partial class FenceWindow : Window
             case CmdNewFence: _manager.CreateFence(null); break;
             case CmdNewMedia: _manager.CreateWidget("Media"); break;
             case CmdNewCalendar: _manager.CreateWidget("Calendar"); break;
+            case CmdNewInbox: _manager.CreateWidget("Inbox"); break;
+            case CmdNewClock: _manager.CreateWidget("Clock"); break;
+            case CmdNewNote: _manager.CreateWidget("Note"); break;
+            case CmdNewSystem: _manager.CreateWidget("System"); break;
+            case CmdCoverView:
+                Config.CoverView = !Config.CoverView;
+                _items.Clear();
+                LookChanged();
+                break;
             case CmdCalendarSetup: Agenda.CalendarSetup.Open(); break;
             case CmdSettings: _manager.OpenSettings(); break;
             case CmdRemoveFence: ConfirmRemove(); break;

@@ -8,6 +8,9 @@ Desktop-Organizer für Windows 10/11: Havens bündeln Dateien und Verknüpfungen
 - Vier Designs (Kantig, Abgerundet, Kristall, Bonbon), Farben und Deckkraft
 - Assistent zum automatischen Sortieren des Desktops
 - Widgets: Media-Player (Spotify, Browser, VLC …) und Kalender (iCal-Adresse, nur lesen)
+- Schnellsuche per Strg+Alt+Leertaste
+- Eingang für neue Downloads, Uhr, Notiz und Systemwerte
+- Spiele mit Covern und „Zuletzt gespielt“, auf Wunsch Farbe passend zum Hintergrundbild
 - Deutsch und Englisch
 
 Die [Kurzanleitung mit Screenshots](docs/ANLEITUNG.md) erklärt die Bedienung.

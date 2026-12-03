@@ -48,6 +48,21 @@ Hier gilt der Standard für alle Havens. Was du an einem Haven einzeln einstells
 
 <img src="bilder/einstellungen.png" width="420" alt="Einstellungsfenster">
 
+## Schnellsuche
+
+**Strg + Alt + Leertaste** (oder Menü neben der Uhr → „Schnellsuche“): ein paar Buchstaben tippen, mit den Pfeiltasten wählen, Enter startet. Gesucht wird in allen Havens. In den Einstellungen abschaltbar. Belegt ein anderes Programm die Tastenkombination, geht die Suche nur über das Menü.
+
+## Spiele-Haven
+
+Rechtsklick auf ein Haven:
+
+- **Sortieren nach → Zuletzt gespielt**: zuletzt Gestartetes steht oben. Bei Steam-Verknüpfungen zählt auch, was Steam selbst gespeichert hat.
+- **Spiele-Cover anzeigen**: große Cover statt Symbole. Die Bilder kommen aus dem Zwischenspeicher von Steam auf deinem PC; ohne Cover bleibt das Symbol.
+
+## Farbe passend zum Hintergrundbild
+
+In den Einstellungen anhakbar. Havens ohne eigene Farbe übernehmen dann einen dunklen Ton aus dem Hintergrundbild, bei laufender Wallpaper Engine aus deren Vorschaubild. Ein Wechsel wird innerhalb etwa einer Minute übernommen.
+
 ## Desktop automatisch sortieren
 
 Menü neben der Uhr → „Desktop automatisch sortieren…“. Der Assistent schlägt Havens für Spiele, Programme und Dateien vor; du entscheidest bei jedem Schritt. Dateien werden verschoben, nicht gelöscht, und die letzte Sortierung lässt sich rückgängig machen.
@@ -75,6 +90,17 @@ Google Kalender verbinden:
 3. Im Widget auf „Kalender einrichten…“ klicken und einfügen (eine Adresse pro Zeile).
 
 > Diese Adresse ist wie ein Passwort: nicht weitergeben und nicht in Screenshots zeigen. DeskHaven speichert sie verschlüsselt nur auf diesem PC.
+
+### Eingang, Uhr, Notiz, System
+
+Menü → „Weitere Widgets“.
+
+![Eingang, Uhr, Systemwerte, Notiz und ein Spiele-Haven mit Covern](bilder/neu.png)
+
+- **Eingang**: zeigt, was in den letzten 7 Tagen in Downloads und auf dem Desktop dazugekommen ist, und schlägt ein passendes Haven vor. Verschoben wird nur auf Klick, die letzte Verschiebung lässt sich zurückholen. „✕“ blendet einen Eintrag aus.
+- **Uhr**: Uhrzeit und Datum.
+- **Notiz**: einfach hineinschreiben, wird gespeichert.
+- **System**: Auslastung von Prozessor und Arbeitsspeicher, freier Platz auf dem Systemlaufwerk. Temperaturen werden nicht angezeigt.
 
 ## Deinstallieren
 

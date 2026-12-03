@@ -1,3 +1,4 @@
+using DeskHaven.Extras;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -49,6 +50,7 @@ public sealed class FenceManager
         L.SetLanguage(_layout.Settings.Language);
         Directory.CreateDirectory(Root);
 
+        UpdateExtras(); // before the fences open: they ask for the wallpaper color
         foreach (var c in _layout.Fences.ToList())
         {
             if (c.Tabs.Count == 0) { _layout.Fences.Remove(c); continue; }
@@ -121,11 +123,70 @@ public sealed class FenceManager
         SaveSoon();
     }
 
+    static string WidgetTitle(string kind) => kind switch
+    {
+        "Calendar" => "Kalender",
+        "Inbox" => "Eingang",
+        "Clock" => "Uhr",
+        "Note" => "Notiz",
+        "System" => "System",
+        _ => "Medien",
+    };
+
+    /// <summary>Every folder shown anywhere, with its tab title.</summary>
+    internal List<(string Folder, string Title)> HavenFolders() =>
+        _layout.Fences.Where(c => !c.IsWidget).SelectMany(c => c.Tabs).Select(t => (t.Folder, t.Title)).ToList();
+
+    // ------------------------------------------------------------------ quick search and wallpaper color
+
+    HotKey? _hotKey;
+    DispatcherTimer? _wallpaperTimer;
+    string _wallpaperKey = "";
+
+    /// <summary>The color of the desktop background, while that option is on.</summary>
+    internal string? WallpaperHex { get; private set; }
+
+    public void OpenQuickSearch() => QuickSearch.Toggle(HavenFolders);
+
+    void UpdateExtras()
+    {
+        if (Settings.QuickSearch) _hotKey ??= new HotKey(OpenQuickSearch);
+        else { _hotKey?.Dispose(); _hotKey = null; }
+
+        if (!Settings.WallpaperColor)
+        {
+            _wallpaperTimer?.Stop();
+            _wallpaperTimer = null;
+            _wallpaperKey = "";
+            WallpaperHex = null;
+            return;
+        }
+        if (_wallpaperTimer != null) return;
+        _wallpaperTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(1) };
+        _wallpaperTimer.Tick += (_, _) => { if (ReadWallpaper()) foreach (var w in _windows) w.ApplyAppearance(); };
+        _wallpaperTimer.Start();
+        ReadWallpaper();
+    }
+
+    /// <summary>True if the color changed.</summary>
+    bool ReadWallpaper()
+    {
+        var file = WallpaperColor.Source();
+        if (file == null) return false;
+        var key = file + File.GetLastWriteTimeUtc(file).Ticks;
+        if (key == _wallpaperKey) return false;
+        _wallpaperKey = key;
+        var hex = WallpaperColor.FromFile(file) is { } c ? FenceLook.ToHex(c) : null;
+        if (hex == WallpaperHex) return false;
+        WallpaperHex = hex;
+        return true;
+    }
+
     /// <summary>A widget is a haven window without a folder; it shares design, docking and roll-up.</summary>
     public void CreateWidget(string kind)
     {
         var config = new FenceConfig { Widget = kind };
-        config.Tabs.Add(new FenceTab { Title = L.T(kind == "Calendar" ? "Kalender" : "Medien") });
+        config.Tabs.Add(new FenceTab { Title = L.T(WidgetTitle(kind)) });
         _layout.Fences.Add(config);
         Open(config);
         SaveSoon();
@@ -519,6 +580,7 @@ public sealed class FenceManager
 
     public void ApplySettings()
     {
+        UpdateExtras();
         foreach (var w in _windows) w.ApplyAppearance();
         if (_dragWatcher != null) _dragWatcher.Enabled = Settings.DrawToCreate;
         SaveSoon();
@@ -654,6 +716,8 @@ public sealed class FenceManager
     public void PrepareExit()
     {
         SaveNow();
+        _hotKey?.Dispose();
+        _wallpaperTimer?.Stop();
         _rootWatcher?.Dispose();
         _dragWatcher?.Dispose();
         foreach (var w in _windows) w.AllowClose();

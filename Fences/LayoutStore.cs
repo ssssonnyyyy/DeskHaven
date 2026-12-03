@@ -20,6 +20,10 @@ public sealed class GlobalSettings
     public bool DockAtScreenEdge { get; set; } = true;
     public bool DrawToCreate { get; set; } = true;
     public bool Autostart { get; set; }
+    /// <summary>Ctrl+Alt+Space opens the search over all havens.</summary>
+    public bool QuickSearch { get; set; } = true;
+    /// <summary>The default color follows the desktop background.</summary>
+    public bool WallpaperColor { get; set; }
 
     /// <summary>"" = follow Windows, "de", "en".</summary>
     public string Language { get; set; } = "";
@@ -43,6 +47,12 @@ public sealed class FenceConfig
     public string Widget { get; set; } = "";
     [JsonIgnore]
     public bool IsWidget => !string.IsNullOrEmpty(Widget);
+
+    /// <summary>Text of a note widget.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Note { get; set; }
+    /// <summary>Show game covers instead of icons.</summary>
+    public bool CoverView { get; set; }
 
     /// <summary>Window rectangle in physical pixels, always the expanded size (0 width = not placed yet).</summary>
     public int X { get; set; }

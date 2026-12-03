@@ -48,6 +48,21 @@ These are the defaults for all havens. Whatever you set on a single haven takes 
 
 <img src="images-en/settings.png" width="420" alt="Settings window">
 
+## Quick search
+
+**Ctrl + Alt + Space** (or menu next to the clock → “Quick search”): type a few letters, pick with the arrow keys, Enter starts it. It searches all havens and can be turned off in the settings. If another program owns the shortcut, use the menu.
+
+## Games haven
+
+Right-click a haven:
+
+- **Sort by → Last played**: what you started last is on top. For Steam shortcuts Steam's own record counts as well.
+- **Show game covers**: large covers instead of icons. The pictures come from Steam's cache on your PC; without a cover the icon stays.
+
+## Color matching the wallpaper
+
+A checkbox in the settings. Havens without a color of their own then take a dark tone from the wallpaper, or from Wallpaper Engine's preview picture while it runs. A change is picked up within about a minute.
+
 ## Sort the desktop automatically
 
 Menu next to the clock → “Sort desktop automatically…”. The assistant suggests havens for games, programs and files; you decide at each step. Files are moved, not deleted, and the last sort can be undone.
@@ -75,6 +90,17 @@ Connect Google Calendar:
 3. In the widget click “Set up calendar…” and paste it (one address per line).
 
 > This address is like a password: do not share it or show it in screenshots. DeskHaven stores it encrypted on this PC only.
+
+### Inbox, clock, note, system
+
+Menu → “More widgets”.
+
+![Inbox, clock, system values, note and a games haven with covers](images-en/new.png)
+
+- **Inbox**: lists what arrived in Downloads and on the desktop in the last 7 days and suggests a haven. Nothing moves without a click, and the last move can be undone. “✕” hides an entry.
+- **Clock**: time and date.
+- **Note**: just type, it is saved.
+- **System**: processor and memory load, free space on the system drive. Temperatures are not shown.
 
 ## Uninstall
 

@@ -208,6 +208,26 @@
                          LostKeyboardFocus="RenameBox_LostKeyboardFocus" />
             </StackPanel>
         </DataTemplate>
+
+        <!-- game view: Steam cover, or the large icon where there is none -->
+        <DataTemplate x:Key="CoverTemplate">
+            <StackPanel Width="{DynamicResource ItemWidth}" ToolTip="{Binding DisplayName}">
+                <Grid Width="{DynamicResource CoverWidth}" Height="{DynamicResource CoverHeight}">
+                    <Border Background="{DynamicResource HoverBrush}" CornerRadius="{DynamicResource ItemCorner}">
+                        <Image Source="{Binding Icon}" Width="{DynamicResource IconSize}" Height="{DynamicResource IconSize}" />
+                    </Border>
+                    <Image Source="{Binding Cover}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
+                </Grid>
+                <Border Visibility="{DynamicResource LabelVisibility}" Margin="0,3,0,0">
+                    <TextBlock Text="{Binding DisplayName}" Visibility="{Binding NameVisibility}"
+                               Foreground="{DynamicResource TextBrush}" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </Border>
+                <TextBox Visibility="{Binding EditVisibility}" TextWrapping="Wrap" TextAlignment="Center"
+                         Background="#FF202020" Foreground="White" CaretBrush="White" BorderBrush="#FF5AA0FF"
+                         IsVisibleChanged="RenameBox_IsVisibleChanged" KeyDown="RenameBox_KeyDown"
+                         LostKeyboardFocus="RenameBox_LostKeyboardFocus" />
+            </StackPanel>
+        </DataTemplate>
     </Window.Resources>
 
     <Border x:Name="Root" PreviewMouseRightButtonUp="Root_PreviewMouseRightButtonUp">

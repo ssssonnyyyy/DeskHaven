@@ -66,6 +66,7 @@
             <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="{local:Tr 'Symbolgröße'}" />
             <ComboBox x:Name="IconBox" Grid.Row="3" Grid.Column="1" Margin="0,4" SelectionChanged="AnyChanged" />
         </Grid>
+        <CheckBox x:Name="WallpaperBox" Content="{local:Tr 'Farbe passend zum Hintergrundbild'}" Click="AnyChanged" />
         <CheckBox x:Name="LabelsBox" Content="{local:Tr 'Beschriftung unter den Symbolen anzeigen'}" Click="AnyChanged" />
         <CheckBox x:Name="TitleBottomBox" Content="{local:Tr 'Titel unten statt oben anzeigen'}" Click="AnyChanged" />
         <Button Content="{local:Tr 'Eigene Einstellungen aller DeskHavens zurücksetzen'}" Click="ResetOverrides_Click" />
@@ -83,6 +84,9 @@
         <CheckBox x:Name="ProtectBox" Content="{local:Tr 'Löschschutz'}" Click="AnyChanged" />
         <TextBlock Style="{StaticResource Hint}"
                    Text="{local:Tr 'Fragt vor jedem Löschen nach, löscht nie endgültig (nur in den Papierkorb), und gesperrte DeskHavens lassen sich nicht entfernen.'}" />
+        <CheckBox x:Name="SearchBox" Content="{local:Tr 'Schnellsuche mit Strg+Alt+Leertaste'}" Click="AnyChanged" />
+        <TextBlock Style="{StaticResource Hint}"
+                   Text="{local:Tr 'Findet alles in deinen DeskHavens: Buchstaben tippen, Enter startet.'}" />
         <CheckBox x:Name="AutostartBox" Content="{local:Tr 'Mit Windows starten'}" Click="Autostart_Click" />
         <Grid Margin="0,10,0,0">
             <Grid.ColumnDefinitions>

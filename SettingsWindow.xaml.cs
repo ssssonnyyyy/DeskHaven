@@ -38,6 +38,8 @@ public partial class SettingsWindow : Window
         SnapBox.IsChecked = S.SnapToFences;
         ProtectBox.IsChecked = S.DeleteProtection;
         AutostartBox.IsChecked = Autostart.IsEnabled();
+        SearchBox.IsChecked = S.QuickSearch;
+        WallpaperBox.IsChecked = S.WallpaperColor;
         foreach (var (id, name) in L.Languages)
             LanguageBox.Items.Add(new ComboBoxItem { Content = id == "" ? L.T(name) : name, Tag = id, IsSelected = id == (S.Language ?? "") });
         if (LanguageBox.SelectedIndex < 0) LanguageBox.SelectedIndex = 0;
@@ -111,6 +113,8 @@ public partial class SettingsWindow : Window
         S.DrawToCreate = DrawBox.IsChecked == true;
         S.SnapToFences = SnapBox.IsChecked == true;
         S.DeleteProtection = ProtectBox.IsChecked == true;
+        S.QuickSearch = SearchBox.IsChecked == true;
+        S.WallpaperColor = WallpaperBox.IsChecked == true;
         _manager.ApplySettings();
     }
 
