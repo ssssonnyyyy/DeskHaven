@@ -135,7 +135,7 @@ Menü → „Weitere Widgets“.
 
 Für mehr Zeilen das Fenster größer ziehen.
 
-**Countdown**: Menü → „Weitere Widgets“ → „Countdown“. Name, Datum, Uhrzeit und die Zeitzone der Ankündigung eintragen, DeskHaven zählt herunter. Ändern per Rechtsklick → „Release ändern…“.
+**Countdown**: Menü → „Weitere Widgets“ → „Countdown“. Name, Datum, Uhrzeit und die Zeitzone der Ankündigung eintragen, DeskHaven zählt herunter. Beim Eintragen und unter dem Countdown steht, wann das nach deiner Ortszeit ist („Bei dir: …“). Ändern per Rechtsklick → „Release ändern…“.
 
 ### System
 

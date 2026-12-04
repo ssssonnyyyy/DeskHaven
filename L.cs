@@ -270,6 +270,8 @@ internal static class L
         ["Bilder"] = "Images", ["Dokumente"] = "Documents", ["Videos"] = "Videos", ["Musik & Audio"] = "Music & Audio",
         ["Archive"] = "Archives", ["3D & CAD"] = "3D & CAD", ["Code & Projekte"] = "Code & Projects", ["Installer"] = "Installers",
         ["Ordner"] = "Folders", ["Weitere Dateien"] = "More files",
+        ["Bei dir: {0}"] = "Your time: {0}",
+        ["Angekündigt: {0} {1}"] = "Announced: {0} {1}",
         ["Alle"] = "All",
         ["Monitor {0}"] = "Monitor {0}",
         ["Laptop-Display"] = "Laptop display",
