@@ -7,7 +7,6 @@
 ### Neu
 
 - **Bildschirmhelligkeit**: eigenes Widget mit einem Regler pro Monitor und einem für alle, auf Wunsch auch im Lautstärkemixer und als Bereich im Kombi-Haven. Externe Monitore über DDC/CI, Laptop-Displays über Windows.
-- **Countdown**: zeigt die Release-Zeit beschriftet in deiner Ortszeit („Bei dir“), schon beim Eintragen, dazu die angekündigte Zeit mit Zeitzone.
 
 ## 0.1.9 – 4. Dezember 2026
 
@@ -114,7 +113,6 @@ Version 0.1.7 wurde nicht veröffentlicht; alles daraus steckt in 0.1.8.
 ### New
 
 - **Screen brightness**: a widget of its own with one fader per monitor and one for all, optionally also inside the volume mixer and as a combo haven section. External monitors over DDC/CI, laptop displays through Windows.
-- **Countdown**: shows the release time labelled in your local time ("Your time"), already while entering it, plus the announced time with its zone.
 
 ## 0.1.9 – December 4, 2026
 

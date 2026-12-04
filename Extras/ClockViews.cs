@@ -299,15 +299,9 @@ internal sealed class CountdownView : Grid, IDisposable
     DateTime? Target()
     {
         if (!DateTime.TryParseExact(_config.CountdownAt, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var local)) return null;
-        return ToUtc(local, _config.CountdownZone);
-    }
-
-    static DateTime ToUtc(DateTime announced, string zoneKey)
-    {
-        var zone = Zones.Find(zoneKey) ?? TimeZoneInfo.Local;
-        announced = DateTime.SpecifyKind(announced, DateTimeKind.Unspecified);
-        if (zone.IsInvalidTime(announced)) announced = announced.AddHours(1); // skipped by daylight saving time
-        return TimeZoneInfo.ConvertTimeToUtc(announced, zone);
+        var zone = Zones.Find(_config.CountdownZone) ?? TimeZoneInfo.Local;
+        if (zone.IsInvalidTime(local)) local = local.AddHours(1);
+        return TimeZoneInfo.ConvertTimeToUtc(local, zone);
     }
 
     void Build()
@@ -346,22 +340,6 @@ internal sealed class CountdownView : Grid, IDisposable
         zone.SelectedItem = Zones.All.Any(z => z.Key == _config.CountdownZone) ? _config.CountdownZone : "CET";
         var error = WidgetUi.Text(12, 0.9);
 
-        // what the entered time means here, while typing
-        var preview = WidgetUi.Text(12, 0.7);
-        preview.Margin = new Thickness(0, 6, 0, 0);
-        preview.TextWrapping = TextWrapping.Wrap;
-        void Preview()
-        {
-            if (zone.SelectedItem is string key && DateTime.TryParse(date.Text.Trim(), Zones.Culture, DateTimeStyles.None, out var d)
-                && TimeSpan.TryParse(time.Text, CultureInfo.InvariantCulture, out var at2) && at2 >= TimeSpan.Zero && at2.TotalHours < 24)
-                preview.Text = L.F("Bei dir: {0}", Local(ToUtc(d.Date + at2, key)));
-            else preview.Text = "";
-        }
-        date.TextChanged += (_, _) => Preview();
-        time.TextChanged += (_, _) => Preview();
-        zone.SelectionChanged += (_, _) => Preview();
-        Preview();
-
         var ok = new Button { Margin = new Thickness(0, 8, 0, 0), Padding = new Thickness(14, 3, 14, 3), HorizontalAlignment = HorizontalAlignment.Left };
         var okText = WidgetUi.Text(12, 1);
         okText.Text = L.T("Fertig");
@@ -394,7 +372,6 @@ internal sealed class CountdownView : Grid, IDisposable
         date.Margin = new Thickness(0, 4, 0, 0);
         panel.Children.Add(date);
         panel.Children.Add(line);
-        panel.Children.Add(preview);
         panel.Children.Add(ok);
         panel.Children.Add(error);
         return new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -407,20 +384,8 @@ internal sealed class CountdownView : Grid, IDisposable
         _name.Text = _config.CountdownName.Length > 0 ? _config.CountdownName : "Release";
         _left.Text = left <= TimeSpan.Zero ? L.T("Jetzt da!")
             : (left.Days > 0 ? L.F("{0} T ", left.Days) : "") + $"{left.Hours:00}:{left.Minutes:00}:{left.Seconds:00}";
-        var text = L.F("Bei dir: {0}", Local(target));
-        // the announced time too, if it was given for another clock than the own one
-        if (DateTime.TryParseExact(_config.CountdownAt, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var given)
-            && given != target.ToLocalTime())
-            text += Environment.NewLine + L.F("Angekündigt: {0} {1}", given.ToString("t", Zones.Culture), _config.CountdownZone);
-        _when.Text = text;
-        _when.TextAlignment = TextAlignment.Center;
-    }
-
-    /// <summary>A moment as date and time on this PC's clock.</summary>
-    static string Local(DateTime utc)
-    {
-        var here = utc.ToLocalTime();
-        return here.ToString(L.IsEnglish ? "ddd, MMM d, " : "ddd, d. MMM, ", Zones.Culture) + here.ToString("t", Zones.Culture);
+        var here = target.ToLocalTime();
+        _when.Text = here.ToString(L.IsEnglish ? "ddd, MMM d, " : "ddd, d. MMM, ", Zones.Culture) + here.ToString("t", Zones.Culture);
     }
 
     public void Dispose() => _timer.Stop();

@@ -135,7 +135,7 @@ Menu → “More widgets”.
 
 Drag the window larger for more rows.
 
-**Countdown**: menu → “More widgets” → “Countdown”. Enter the name, date, time and the time zone of the announcement, and DeskHaven counts down. While entering it, and below the countdown, you see when that is in your local time (“Your time: …”). To edit, right-click → “Change release…”.
+**Countdown**: menu → “More widgets” → “Countdown”. Enter the name, date, time and the time zone of the announcement, and DeskHaven counts down. To edit, right-click → “Change release…”.
 
 ### System
 
