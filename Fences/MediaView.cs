@@ -10,6 +10,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using Windows.Media.Control;
+using DeskHaven.Extras;
 using Path = System.Windows.Shapes.Path;
 using Session = Windows.Media.Control.GlobalSystemMediaTransportControlsSession;
 using SessionManager = Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager;
@@ -50,6 +51,8 @@ internal sealed class MediaView : Grid, IDisposable
 
     public static readonly (string Id, string Name)[] Layouts =
         { ("", "Klassisch"), ("Poster", "Poster"), ("Record", "Schallplatte"), ("Slim", "Schlank") };
+
+    public static (string Id, string Name)[] BarChoices => SystemView.Bars.Where(b => b.Id != "Ring").ToArray();
 
     readonly FenceConfig _config;
     readonly Border _shade = new() { Visibility = Visibility.Collapsed };
@@ -426,7 +429,7 @@ internal sealed class MediaView : Grid, IDisposable
     {
         _playIcon.Data = Geometry.Parse(playing ? IconPause : IconPlay);
         // optical centre of a triangle is left of the middle of its box
-        _playIcon.Margin = new Thickness(playing ? 0 : 3, 0, 0, 0);
+        _playIcon.Margin = new Thickness(playing ? 0 : 3.5, 0, 0, 0);
     }
 
     Button MakeButton(Path icon, double size, string style, Func<Session, Task> action)
@@ -442,8 +445,12 @@ internal sealed class MediaView : Grid, IDisposable
         return b;
     }
 
-    static Path Icon(string data, double size) =>
-        new() { Data = Geometry.Parse(data), Width = size, Height = size, Stretch = Stretch.Uniform };
+    /// <summary>Only the height is fixed, so the box is exactly as wide as the shape and centers with it.</summary>
+    static Path Icon(string data, double size) => new()
+    {
+        Data = Geometry.Parse(data), Height = size, Stretch = Stretch.Uniform, UseLayoutRounding = false,
+        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+    };
 
     static TextBlock Line(double size, FontWeight weight, double opacity) => new()
     {

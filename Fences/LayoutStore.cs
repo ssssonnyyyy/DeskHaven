@@ -66,6 +66,8 @@ public sealed class FenceConfig
     public double Weight { get; set; } = 1;
     /// <summary>Folders inside the haven are sub-havens: they open in place.</summary>
     public bool OpenInside { get; set; }
+    /// <summary>Game view: look up missing covers by name in Steam's catalog.</summary>
+    public bool OnlineCovers { get; set; }
     /// <summary>Own design of the scroll bar ("" = like the design) and its color (null = like the design).</summary>
     public string ScrollStyle { get; set; } = "";
     public string? ScrollColor { get; set; }

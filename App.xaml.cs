@@ -58,6 +58,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        DeskHaven.Extras.Fps.Stop();
         _tray?.Dispose();
         if (_ownsMutex) _mutex?.ReleaseMutex();
         _mutex?.Dispose();

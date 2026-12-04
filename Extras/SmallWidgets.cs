@@ -60,7 +60,7 @@ internal sealed class SystemView : ScrollViewer, IDisposable
     public static readonly (string Id, string Name)[] Blocks =
     {
         ("cpu", "Prozessor"), ("ram", "Arbeitsspeicher"), ("gpu", "Grafikkarte"), ("gputemp", "GPU-Temperatur"),
-        ("cputemp", "CPU-Temperatur (HWiNFO)"), ("net", "Netzwerk"), ("uptime", "Laufzeit"),
+        ("cputemp", "CPU-Temperatur (HWiNFO)"), ("fps", "FPS (PresentMon)"), ("net", "Netzwerk"), ("uptime", "Laufzeit"),
     };
 
     public static readonly (string Id, string Name)[] Bars =
@@ -109,7 +109,8 @@ internal sealed class SystemView : ScrollViewer, IDisposable
         {
             var name = id.StartsWith("drive:") ? L.F("Laufwerk {0}", id[6..]) : L.T(Blocks.FirstOrDefault(b => b.Id == id).Name ?? id);
             if (id == "cputemp") name = L.T("CPU-Temperatur");
-            bool bar = id is not ("net" or "uptime");
+            if (id == "fps") name = "FPS";
+            bool bar = id is not ("net" or "uptime" or "fps");
             _meters.Add((id, new Meter(panel, name, _config.BarStyle, bar)));
         }
         Content = panel;
@@ -154,6 +155,11 @@ internal sealed class SystemView : ScrollViewer, IDisposable
                 break;
             case "cputemp":
                 Temperature(meter, SystemStats.CpuTemperature(), L.T("Dafür wird HWiNFO benötigt: im Sensorfenster die CPU-Temperatur für „Gadget“ freigeben. Rechtsklick → HWiNFO laden."));
+                break;
+            case "fps":
+                var fps = Fps.Read();
+                meter.Set(0, fps.Text);
+                meter.Hint(fps.Hint);
                 break;
             case "net":
                 var (name, down, up) = SystemStats.Network();

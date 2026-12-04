@@ -111,6 +111,45 @@ internal static class AutoCover
         }
     }
 
+    // ---- games of other launchers: optionally looked up by name in Steam's public catalog
+
+    static string Plain(string name) => new(name.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+
+    static string OnlineFile(string name) => Path.Combine(CacheDir, "name-" + Convert.ToHexString(
+        System.Security.Cryptography.SHA1.HashData(Encoding.UTF8.GetBytes(Plain(name)))) + ".img");
+
+    public static ImageSource? Found(string name, int widthPx)
+    {
+        try { return File.Exists(OnlineFile(name)) ? GameInfo.Load(OnlineFile(name), widthPx) : null; }
+        catch (Exception ex) { Log.Error(ex); return null; }
+    }
+
+    static readonly HashSet<string> Asked = new();
+
+    /// <summary>Only an exact title match counts. The name is the only thing sent. True if a cover arrived.</summary>
+    public static async Task<bool> SearchAsync(string name)
+    {
+        var plain = Plain(name);
+        if (plain.Length < 3 || File.Exists(OnlineFile(name)) || !Asked.Add(plain)) return false;
+        try
+        {
+            var json = await Http.GetStringAsync("https://store.steampowered.com/api/storesearch/?l=english&cc=US&term=" + Uri.EscapeDataString(name));
+            using var doc = JsonDocument.Parse(json);
+            foreach (var item in doc.RootElement.GetProperty("items").EnumerateArray())
+            {
+                if (Plain(item.GetProperty("name").GetString() ?? "") != plain) continue;
+                var bytes = await Http.GetByteArrayAsync(
+                    $"https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/{item.GetProperty("id").GetInt32()}/library_600x900.jpg");
+                Directory.CreateDirectory(CacheDir);
+                await File.WriteAllBytesAsync(OnlineFile(name), bytes);
+                return true;
+            }
+        }
+        catch (HttpRequestException) { } // offline, or this game has no tall picture
+        catch (Exception ex) { Log.Error(ex); }
+        return false;
+    }
+
     static Uri? EpicUri(string? url) =>
         url != null && Uri.TryCreate(url, UriKind.Absolute, out var uri) && FromEpic(uri) ? uri : null;
 

@@ -26,7 +26,7 @@ public partial class FenceWindow : Window
               CmdNewFence = 0x8005, CmdRemoveFence = 0x8006, CmdLock = 0x8007, CmdCollapse = 0x8008,
               CmdDetachTab = 0x8009, CmdSettings = 0x800A, CmdLabels = 0x800B, CmdCustomColor = 0x800C,
               CmdColorDefault = 0x800D, CmdStyleDefault = 0x800E, CmdOpacityDefault = 0x800F, CmdIconDefault = 0x8010,
-              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C, CmdPickCover = 0x801D, CmdClearCover = 0x801E, CmdLookPanel = 0x801F, CmdSeconds = 0x8020, CmdConverter = 0x8021, CmdZoneBase = 0x8600, CmdAddTab = 0x8030, CmdRemoveTab = 0x8031, CmdAlignLeft = 0x8032, CmdAlignCenter = 0x8033, CmdAlignRight = 0x8034, CmdTitleAlways = 0x8035, CmdTitleHover = 0x8036, CmdTitleNone = 0x8037, CmdNewCountdown = 0x8038, CmdGetHwInfo = 0x803C, CmdBlockBase = 0x8750, CmdBarBase = 0x87A0, CmdNewMixer = 0x803D, CmdNewDevices = 0x803E, CmdNewCombo = 0x8041, CmdOpenInside = 0x8042, CmdNewSubHaven = 0x8043, CmdRemoveSection = 0x8044, CmdStacked = 0x8045, CmdSideBySide = 0x8046, CmdSectionEdit = 0x8047, CmdSectionBase = 0x87C0, CmdMixerLying = 0x803F, CmdMixerUpright = 0x8040, CmdEditCountdown = 0x8039, CmdNoDate = 0x803A, Cmd12h = 0x803B, CmdClockLayout = 0x8700, CmdClockWeight = 0x8710, CmdClockFont = 0x8720, CmdClockAccent = 0x8730,
+              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C, CmdPickCover = 0x801D, CmdClearCover = 0x801E, CmdLookPanel = 0x801F, CmdSeconds = 0x8020, CmdConverter = 0x8021, CmdZoneBase = 0x8600, CmdAddTab = 0x8030, CmdRemoveTab = 0x8031, CmdAlignLeft = 0x8032, CmdAlignCenter = 0x8033, CmdAlignRight = 0x8034, CmdTitleAlways = 0x8035, CmdTitleHover = 0x8036, CmdTitleNone = 0x8037, CmdNewCountdown = 0x8038, CmdGetHwInfo = 0x803C, CmdBlockBase = 0x8750, CmdBarBase = 0x87A0, CmdNewMixer = 0x803D, CmdNewDevices = 0x803E, CmdNewCombo = 0x8041, CmdOpenInside = 0x8042, CmdNewSubHaven = 0x8043, CmdRemoveSection = 0x8044, CmdStacked = 0x8045, CmdSideBySide = 0x8046, CmdSectionFolder = 0x8047, CmdFpsSetup = 0x8048, CmdOnlineCovers = 0x8049, CmdPlayerBase = 0x87E0, CmdSectionBase = 0x87C0, CmdMixerLying = 0x803F, CmdMixerUpright = 0x8040, CmdEditCountdown = 0x8039, CmdNoDate = 0x803A, Cmd12h = 0x803B, CmdClockLayout = 0x8700, CmdClockWeight = 0x8710, CmdClockFont = 0x8720, CmdClockAccent = 0x8730,
               CmdOpacityBase = 0x8100, CmdStyleBase = 0x8200, CmdColorBase = 0x8300, CmdIconBase = 0x8400,
               CmdSortBase = 0x8500;
 
@@ -1010,11 +1010,13 @@ public partial class FenceWindow : Window
             var item = it;
             Dispatcher.BeginInvoke(DispatcherPriority.Background, async () =>
             {
-                var cover = GameInfo.Cover(item.Path, px) ?? AutoCover.Stored(item.Path, px);
+                var cover = GameInfo.Cover(item.Path, px) ?? AutoCover.Stored(item.Path, px)
+                    ?? (Config.OnlineCovers ? AutoCover.Found(item.DisplayName, px) : null);
                 if (cover != null) { item.Cover = cover; return; }
                 if (item.IsDirectory) return;
                 item.Cover = AutoCover.Paint(item.Path, item.DisplayName, px);
                 if (await AutoCover.FetchAsync(item.Path)) item.Cover = AutoCover.Stored(item.Path, px);
+                else if (Config.OnlineCovers && await AutoCover.SearchAsync(item.DisplayName)) item.Cover = AutoCover.Found(item.DisplayName, px);
             });
         }
     }
@@ -1226,6 +1228,15 @@ public partial class FenceWindow : Window
     // ------------------------------------------------------------------ context menus
 
     (FenceConfig Config, FrameworkElement View)? _section;
+    FenceConfig TargetConfig => _section?.Config ?? Config;
+    object? TargetView => _section?.View ?? WidgetHost.Content;
+
+    void SectionChanged()
+    {
+        if (WidgetHost.Content is ComboView combo) combo.Build();
+        else LookChanged();
+        _manager.SaveSoon();
+    }
 
     void AddSection(string kind)
     {
@@ -1343,9 +1354,10 @@ public partial class FenceWindow : Window
 
         var sortSub = SortModes.Select((m, i) => new MenuEntry(CmdSortBase + i, L.T(m.Name), Tab.SortBy == m.Id)).ToList();
 
-        bool clock = Config.Widget == "Clock";
+        var target = _section?.Config ?? Config;
+        bool clock = target.Widget == "Clock";
         var zoneSub = Zones.All.Select((z, i) =>
-            new MenuEntry(CmdZoneBase + i, L.T(z.Name), Config.ClockZones.Any(k => Zones.KeyOf(k) == z.Key))).ToList();
+            new MenuEntry(CmdZoneBase + i, L.T(z.Name), target.ClockZones.Any(k => Zones.KeyOf(k) == z.Key))).ToList();
         List<MenuEntry> Choices((string Id, string Name)[] options, int command, string current) =>
             options.Select((o, i) => new MenuEntry(command + i, L.T(o.Name), current == o.Id)).ToList();
 
@@ -1365,53 +1377,10 @@ public partial class FenceWindow : Window
             new(0, L.T("Ausrichtung"), Sub: alignSub),
             new(0, L.T("Sortieren nach"), Sub: sortSub),
             new(CmdCoverView, L.T("Spiele-Cover anzeigen"), Config.CoverView),
+            new(CmdOnlineCovers, L.T("Fehlende Cover online suchen (Steam)"), Config.OnlineCovers, Enabled: Config.CoverView),
             MenuEntry.Separator,
             new(CmdRenameFence, Config.Tabs.Count > 1 ? L.T("Tab umbenennen") : Config.IsWidget ? L.T("Widget umbenennen") : L.T("DeskHaven umbenennen")),
         };
-        if (clock)
-            custom.InsertRange(0, new MenuEntry[]
-            {
-                new(0, L.T("Ziffernblatt"), Sub: Choices(ClockView.Layouts, CmdClockLayout, Config.ClockLayout)),
-                new(0, L.T("Schriftstärke"), Sub: Choices(ClockView.Weights, CmdClockWeight, Config.ClockWeight)),
-                new(0, L.T("Schriftart"), Sub: Choices(ClockView.Fonts, CmdClockFont, Config.ClockFont)),
-                new(0, L.T("Akzentfarbe"), Sub: Choices(ClockView.Accents, CmdClockAccent, Config.ClockAccent)),
-                new(CmdSeconds, L.T("Sekunden anzeigen"), Config.ClockSeconds),
-                new(CmdNoDate, L.T("Datum anzeigen"), !Config.ClockNoDate),
-                new(Cmd12h, L.T("12-Stunden-Anzeige"), Config.Clock12h),
-                new(0, L.T("Zeitzonen"), Sub: zoneSub),
-                new(CmdConverter, L.T("Zeit umrechnen"), Config.ClockConverter),
-                MenuEntry.Separator,
-            });
-        List<string> blockIds = new();
-        if (Config.Widget == "System")
-        {
-            var blocks = new List<MenuEntry>();
-            foreach (var (key, name) in SystemView.Blocks)
-            {
-                blocks.Add(new(CmdBlockBase + blockIds.Count, L.T(name), Config.SystemBlocks.Contains(key)));
-                blockIds.Add(key);
-            }
-            blocks.Add(MenuEntry.Separator);
-            foreach (var drive in SystemView.Drives().Concat(Config.SystemBlocks.Where(b => b.StartsWith("drive:")).Select(b => b[6..])).Distinct())
-            {
-                blocks.Add(new(CmdBlockBase + blockIds.Count, L.F("Laufwerk {0}", drive), Config.SystemBlocks.Contains("drive:" + drive)));
-                blockIds.Add("drive:" + drive);
-            }
-            custom.InsertRange(0, new MenuEntry[]
-            {
-                new(0, L.T("Werte anzeigen"), Sub: blocks),
-                new(0, L.T("Balken-Design"), Sub: Choices(SystemView.Bars, CmdBarBase, Config.BarStyle)),
-                new(CmdGetHwInfo, L.T("HWiNFO laden (für CPU-Temperatur)…")),
-                MenuEntry.Separator,
-            });
-        }
-        if (Config.Widget == "Mixer")
-            custom.InsertRange(0, new MenuEntry[]
-            {
-                new(CmdMixerLying, L.T("Regler liegend"), !Config.MixerUpright),
-                new(CmdMixerUpright, L.T("Regler hochkant"), Config.MixerUpright),
-                MenuEntry.Separator,
-            });
         if (Config.Widget == "Combo")
         {
             var kinds = ComboView.Kinds.Select((k, i) => new MenuEntry(CmdSectionBase + i, L.T(k.Name))).ToList();
@@ -1422,12 +1391,64 @@ public partial class FenceWindow : Window
                 new(CmdSideBySide, L.T("Bereiche nebeneinander"), !Config.SectionsStacked),
                 new(CmdStacked, L.T("Bereiche untereinander"), Config.SectionsStacked),
             };
-            if (_section?.View is CountdownView) own.Add(new(CmdSectionEdit, L.T("Release ändern…")));
+            if (_section?.View is FolderPanel) own.Add(new(CmdSectionFolder, L.T("Ordner dieses Bereichs ändern…")));
             own.Add(MenuEntry.Separator);
             custom.InsertRange(0, own);
         }
-        if (Config.Widget == "Countdown")
+        if (clock)
+            custom.InsertRange(0, new MenuEntry[]
+            {
+                new(0, L.T("Ziffernblatt"), Sub: Choices(ClockView.Layouts, CmdClockLayout, target.ClockLayout)),
+                new(0, L.T("Schriftstärke"), Sub: Choices(ClockView.Weights, CmdClockWeight, target.ClockWeight)),
+                new(0, L.T("Schriftart"), Sub: Choices(ClockView.Fonts, CmdClockFont, target.ClockFont)),
+                new(0, L.T("Akzentfarbe"), Sub: Choices(ClockView.Accents, CmdClockAccent, target.ClockAccent)),
+                new(CmdSeconds, L.T("Sekunden anzeigen"), target.ClockSeconds),
+                new(CmdNoDate, L.T("Datum anzeigen"), !target.ClockNoDate),
+                new(Cmd12h, L.T("12-Stunden-Anzeige"), target.Clock12h),
+                new(0, L.T("Zeitzonen"), Sub: zoneSub),
+                new(CmdConverter, L.T("Zeit umrechnen"), target.ClockConverter),
+                MenuEntry.Separator,
+            });
+        List<string> blockIds = new();
+        if (target.Widget == "System")
+        {
+            var blocks = new List<MenuEntry>();
+            foreach (var (key, name) in SystemView.Blocks)
+            {
+                blocks.Add(new(CmdBlockBase + blockIds.Count, L.T(name), target.SystemBlocks.Contains(key)));
+                blockIds.Add(key);
+            }
+            blocks.Add(MenuEntry.Separator);
+            foreach (var drive in SystemView.Drives().Concat(target.SystemBlocks.Where(b => b.StartsWith("drive:")).Select(b => b[6..])).Distinct())
+            {
+                blocks.Add(new(CmdBlockBase + blockIds.Count, L.F("Laufwerk {0}", drive), target.SystemBlocks.Contains("drive:" + drive)));
+                blockIds.Add("drive:" + drive);
+            }
+            custom.InsertRange(0, new MenuEntry[]
+            {
+                new(0, L.T("Werte anzeigen"), Sub: blocks),
+                new(0, L.T("Balken-Design"), Sub: Choices(SystemView.Bars, CmdBarBase, target.BarStyle)),
+                new(CmdGetHwInfo, L.T("HWiNFO laden (für CPU-Temperatur)…")),
+                new(CmdFpsSetup, L.T("FPS einrichten…")),
+                MenuEntry.Separator,
+            });
+        }
+        if (target.Widget == "Mixer")
+            custom.InsertRange(0, new MenuEntry[]
+            {
+                new(CmdMixerLying, L.T("Regler liegend"), !target.MixerUpright),
+                new(CmdMixerUpright, L.T("Regler hochkant"), target.MixerUpright),
+                MenuEntry.Separator,
+            });
+        if (target.Widget == "Countdown")
             custom.InsertRange(0, new MenuEntry[] { new(CmdEditCountdown, L.T("Release ändern…")), MenuEntry.Separator });
+        if (target.Widget == "Media")
+            custom.InsertRange(0, new MenuEntry[]
+            {
+                new(0, L.T("Player-Design"), Sub: Choices(MediaView.Layouts, CmdPlayerBase, target.PlayerLayout)),
+                new(0, L.T("Balken-Design"), Sub: Choices(MediaView.BarChoices, CmdBarBase, target.BarStyle)),
+                MenuEntry.Separator,
+            });
         if (!Config.IsWidget)
         {
             custom.Add(new(CmdNewSubHaven, L.T("Neues Unter-Haven")));
@@ -1467,7 +1488,7 @@ public partial class FenceWindow : Window
         {
             // a widget has no folder, icons or sort order
             custom.RemoveAll(m => ReferenceEquals(m.Sub, iconSub) || ReferenceEquals(m.Sub, sortSub) ||
-                                  m.Id is CmdChangeFolder or CmdOpenFolder or CmdRefresh or CmdCoverView);
+                                  m.Id is CmdChangeFolder or CmdOpenFolder or CmdRefresh or CmdCoverView or CmdOnlineCovers);
             if (Config.Widget == "Calendar")
                 custom.InsertRange(0, new[] { new MenuEntry(CmdCalendarSetup, L.T("Kalender einrichten…")), new MenuEntry(CmdRefresh, L.T("Aktualisieren")), MenuEntry.Separator });
         }
@@ -1536,35 +1557,34 @@ public partial class FenceWindow : Window
                 LookChanged();
                 break;
             case CmdLookPanel: LookWindow.Open(this, _manager); break;
-            case CmdSeconds: Config.ClockSeconds = !Config.ClockSeconds; ClockChanged(); break;
-            case CmdConverter: Config.ClockConverter = !Config.ClockConverter; ClockChanged(); break;
+            case CmdSeconds: TargetConfig.ClockSeconds = !TargetConfig.ClockSeconds; ClockChanged(); break;
+            case CmdConverter: TargetConfig.ClockConverter = !TargetConfig.ClockConverter; ClockChanged(); break;
             case int z when z >= CmdZoneBase && z < CmdZoneBase + Zones.All.Length:
                 var zone = Zones.All[z - CmdZoneBase].Key;
-                if (Config.ClockZones.RemoveAll(k => Zones.KeyOf(k) == zone) == 0) Config.ClockZones.Add(zone);
+                if (TargetConfig.ClockZones.RemoveAll(k => Zones.KeyOf(k) == zone) == 0) TargetConfig.ClockZones.Add(zone);
                 ClockChanged();
                 break;
             case int v when v >= CmdClockLayout && v < CmdClockLayout + ClockView.Layouts.Length:
-                Config.ClockLayout = ClockView.Layouts[v - CmdClockLayout].Id; ClockChanged(); break;
+                TargetConfig.ClockLayout = ClockView.Layouts[v - CmdClockLayout].Id; ClockChanged(); break;
             case int v when v >= CmdClockWeight && v < CmdClockWeight + ClockView.Weights.Length:
-                Config.ClockWeight = ClockView.Weights[v - CmdClockWeight].Id; ClockChanged(); break;
+                TargetConfig.ClockWeight = ClockView.Weights[v - CmdClockWeight].Id; ClockChanged(); break;
             case int v when v >= CmdClockFont && v < CmdClockFont + ClockView.Fonts.Length:
-                Config.ClockFont = ClockView.Fonts[v - CmdClockFont].Id; ClockChanged(); break;
+                TargetConfig.ClockFont = ClockView.Fonts[v - CmdClockFont].Id; ClockChanged(); break;
             case int v when v >= CmdClockAccent && v < CmdClockAccent + ClockView.Accents.Length:
-                Config.ClockAccent = ClockView.Accents[v - CmdClockAccent].Id; ClockChanged(); break;
-            case CmdNoDate: Config.ClockNoDate = !Config.ClockNoDate; ClockChanged(); break;
-            case Cmd12h: Config.Clock12h = !Config.Clock12h; ClockChanged(); break;
-            case CmdEditCountdown: (WidgetHost.Content as CountdownView)?.Edit(); break;
+                TargetConfig.ClockAccent = ClockView.Accents[v - CmdClockAccent].Id; ClockChanged(); break;
+            case CmdNoDate: TargetConfig.ClockNoDate = !TargetConfig.ClockNoDate; ClockChanged(); break;
+            case Cmd12h: TargetConfig.Clock12h = !TargetConfig.Clock12h; ClockChanged(); break;
+            case CmdEditCountdown: (TargetView as CountdownView)?.Edit(); break;
             case CmdNewCountdown: _manager.CreateWidget("Countdown"); break;
             case int v when v >= CmdBlockBase && v < CmdBlockBase + blockIds.Count:
                 var block = blockIds[v - CmdBlockBase];
-                if (!Config.SystemBlocks.Remove(block)) Config.SystemBlocks.Add(block);
-                (WidgetHost.Content as SystemView)?.Build();
+                if (!TargetConfig.SystemBlocks.Remove(block)) TargetConfig.SystemBlocks.Add(block);
+                (TargetView as SystemView)?.Build();
                 _manager.SaveSoon();
                 break;
-            case int v when v >= CmdBarBase && v < CmdBarBase + SystemView.Bars.Length:
-                Config.BarStyle = SystemView.Bars[v - CmdBarBase].Id;
-                (WidgetHost.Content as SystemView)?.Build();
-                _manager.SaveSoon();
+            case int v when v >= CmdBarBase && v < CmdBarBase + (TargetConfig.Widget == "Media" ? MediaView.BarChoices : SystemView.Bars).Length:
+                TargetConfig.BarStyle = (TargetConfig.Widget == "Media" ? MediaView.BarChoices : SystemView.Bars)[v - CmdBarBase].Id;
+                SectionChanged();
                 break;
             case CmdGetHwInfo:
                 Process.Start(new ProcessStartInfo("https://www.hwinfo.com/download/") { UseShellExecute = true });
@@ -1573,8 +1593,8 @@ public partial class FenceWindow : Window
             case CmdNewDevices: _manager.CreateWidget("Devices"); break;
             case CmdMixerLying:
             case CmdMixerUpright:
-                Config.MixerUpright = id == CmdMixerUpright;
-                (WidgetHost.Content as MixerView)?.Rebuild();
+                TargetConfig.MixerUpright = id == CmdMixerUpright;
+                (TargetView as MixerView)?.Rebuild();
                 _manager.SaveSoon();
                 break;
             case CmdNewCombo: _manager.CreateWidget("Combo"); break;
@@ -1590,13 +1610,25 @@ public partial class FenceWindow : Window
                 (WidgetHost.Content as ComboView)?.Build();
                 _manager.SaveSoon();
                 break;
-            case CmdSectionEdit: (_section?.View as CountdownView)?.Edit(); break;
+            case CmdSectionFolder:
+                if (_section is { } folderSection) (WidgetHost.Content as ComboView)?.ChangeFolder(folderSection.Config);
+                break;
+            case CmdFpsSetup: _ = Fps.SetupAsync(); break;
+            case int v when v >= CmdPlayerBase && v < CmdPlayerBase + MediaView.Layouts.Length:
+                TargetConfig.PlayerLayout = MediaView.Layouts[v - CmdPlayerBase].Id;
+                SectionChanged();
+                break;
             case CmdNewSubHaven: NewSubHaven(); break;
             case CmdOpenInside:
                 Config.OpenInside = !Config.OpenInside;
                 _inside.Clear();
                 _iconCache.Clear();
                 ShowFolder();
+                _manager.SaveSoon();
+                break;
+            case CmdOnlineCovers:
+                Config.OnlineCovers = !Config.OnlineCovers;
+                Refresh();
                 _manager.SaveSoon();
                 break;
             case CmdTitleAlways: Config.TitleMode = ""; LookChanged(); break;
@@ -1615,7 +1647,7 @@ public partial class FenceWindow : Window
 
     void ClockChanged()
     {
-        (WidgetHost.Content as ClockView)?.Build();
+        (TargetView as ClockView)?.Build();
         _manager.SaveSoon();
     }
 
@@ -1623,7 +1655,7 @@ public partial class FenceWindow : Window
     {
         (WidgetHost.Content as ComboView)?.Build();
         (WidgetHost.Content as MediaView)?.Restyle();
-        (WidgetHost.Content as SystemView)?.Build();
+        (TargetView as SystemView)?.Build();
         ApplyAppearance();
         _manager.SaveSoon();
     }
