@@ -224,6 +224,7 @@ public partial class FenceWindow : Window
         Resources["ProgressHeight"] = Config.BarStyle switch { "Thick" => 11.0, "Line" => 2.0, "Segments" => 9.0, _ => look.ProgressHeight };
         Resources["FaderCorner"] = new CornerRadius(look.BarCorner.TopLeft == 0 ? 0 : 6);
         ApplyScrollStyle(look);
+        Resources["StudioLook"] = EffStyle == FenceLook.Studio;
         WidgetHost.Effect = look.TextShadow ? Shadow : null;
 
         Root.CornerRadius = look.Outer;
@@ -1661,10 +1662,11 @@ public partial class FenceWindow : Window
 
     internal void LookChanged()
     {
+        ApplyAppearance();
         (WidgetHost.Content as ComboView)?.Build();
         (WidgetHost.Content as MediaView)?.Restyle();
         (TargetView as SystemView)?.Build();
-        ApplyAppearance();
+        (WidgetHost.Content as MixerView)?.Rebuild();
         _manager.SaveSoon();
     }
 

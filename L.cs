@@ -270,6 +270,7 @@ internal static class L
         ["Bilder"] = "Images", ["Dokumente"] = "Documents", ["Videos"] = "Videos", ["Musik & Audio"] = "Music & Audio",
         ["Archive"] = "Archives", ["3D & CAD"] = "3D & CAD", ["Code & Projekte"] = "Code & Projects", ["Installer"] = "Installers",
         ["Ordner"] = "Folders", ["Weitere Dateien"] = "More files",
+        ["Studio (dunkel, bunt)"] = "Studio (dark, colorful)",
         ["Als Hintergrund"] = "As background",
         ["Ohne Cover"] = "No cover",
         ["Anordnung"] = "Arrangement",

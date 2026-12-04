@@ -122,6 +122,7 @@ Menu → “More widgets”.
 - **Covers for other launchers**: right-click → “Search missing covers online (Steam)”. Off by default; only the game name is sent to Steam.
 - **Sections of a combo haven**: right-click a section for its own settings.
 - **Player building blocks**: choose cover shape, arrangement, text alignment, buttons, progress bar, artist and source one by one; the presets Classic, Slim, Poster, Record and Segments set them all at once.
+- **Studio style**: dark panel with a floating title; each mixer fader and system value gets its own color.
 - **Sub-havens**: folders open in place; Backspace or the button at the bottom left goes back.
 
 ## Uninstall

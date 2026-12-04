@@ -7,7 +7,7 @@ namespace DeskHaven.Fences;
 /// <summary>All brushes and shapes of one fence, computed from design, color and opacity.</summary>
 public sealed class FenceLook
 {
-    public const string Kantig = "Kantig", Abgerundet = "Abgerundet", Kristall = "Kristall", Bonbon = "Bonbon";
+    public const string Kantig = "Kantig", Abgerundet = "Abgerundet", Kristall = "Kristall", Bonbon = "Bonbon", Studio = "Studio";
 
     public static readonly (string Id, string Name)[] Styles =
     {
@@ -15,6 +15,7 @@ public sealed class FenceLook
         (Abgerundet, "Abgerundet"),
         (Kristall, "Kristall (Glas)"),
         (Bonbon, "Bonbon (verspielt)"),
+        (Studio, "Studio (dunkel, bunt)"),
     };
 
     public static readonly (string Name, string Hex)[] Palette =
@@ -57,6 +58,24 @@ public sealed class FenceLook
     public CornerRadius ControlCorner = new(99), CoverCorner = new(6);
     public Thickness ControlBorderThickness;
     public double ProgressHeight = 4;
+
+    /// <summary>Studio design: every channel or value has its own color, a ring as knob and a card behind it.</summary>
+    public static readonly Color[] Accents =
+    {
+        Color.FromRgb(0x4C, 0xC2, 0x52), Color.FromRgb(0x3F, 0xC4, 0xD6), Color.FromRgb(0x4B, 0x7B, 0xF0), Color.FromRgb(0xA2, 0x4B, 0xE0),
+        Color.FromRgb(0xE6, 0x4B, 0xD0), Color.FromRgb(0xF0, 0x45, 0x45), Color.FromRgb(0xF2, 0x84, 0x3B), Color.FromRgb(0xE8, 0xBC, 0x3A),
+    };
+
+    /// <summary>Colors one row: bar fading in towards the knob, and the knob's centre.</summary>
+    public static void Paint(FrameworkElement row, int index, bool upright)
+    {
+        var c = Accents[index % Accents.Length];
+        var fill = new LinearGradientBrush(Color.FromArgb(0x70, c.R, c.G, c.B), c, upright ? -90 : 0);
+        fill.Freeze();
+        row.Resources["ProgressFill"] = fill;
+        row.Resources["KnobRing"] = Brushes.White;
+        row.Resources["KnobCore"] = B(c);
+    }
 
     /// <summary>Height of a rolled-up fence in DIPs.</summary>
     public double CollapsedHeight => TitleRowHeight + BorderThickness.Top + BorderThickness.Bottom;
@@ -224,6 +243,42 @@ public sealed class FenceLook
                 L.PlayForeground = B(onPill);
                 L.ProgressFill = B(pill);
                 L.ProgressHeight = 8;
+                break;
+            }
+
+            case Studio:
+            {
+                // near black panel with a title that floats on its own; the chosen color only tints it
+                var panel = Mix(c, Color.FromRgb(0x0D, 0x0D, 0x0F), 0.88);
+                var card = Mix(c, Color.FromRgb(0x20, 0x20, 0x24), 0.88);
+                L.Outer = new CornerRadius(18);
+                L.TitleCorners = L.TitleCornersCollapsed = new CornerRadius(12);
+                L.ItemCorner = L.CoverCorner = new CornerRadius(12);
+                L.BorderThickness = new Thickness(1);
+                L.Background = B(Bg(panel, bgA));
+                L.Border = B(A(white, 0x1A));
+                L.TitleRowHeight = 42;
+                L.TitleMargin = new Thickness(7, 7, 7, 4);
+                L.TitleBackground = B(Bg(card, bgA));
+                L.TitleAlign = HorizontalAlignment.Left;
+                L.TitleFontSize = 13;
+                L.Text = B(Color.FromRgb(0xF4, 0xF4, 0xF6));
+                L.TitleForegroundColor = white;
+                L.TitleForeground = B(white);
+                L.Hover = B(A(white, 0x1E));
+                L.Selected = B(A(white, 0x38));
+                L.TextShadow = L.TitleShadow = false;
+                var green = new LinearGradientBrush(Color.FromArgb(0x70, 0x4C, 0xC2, 0x52), Accents[0], 0);
+                green.Freeze();
+                L.ProgressFill = green;
+                L.ProgressHeight = 4;
+                L.ScrollThumb = B(A(Accents[0], 0xA0));
+                L.ScrollThumbHover = B(Accents[0]);
+                L.ScrollTrack = B(A(white, 0x14));
+                L.TextButtonCorner = new CornerRadius(10);
+                L.ButtonBackground = B(A(white, 0x14));
+                L.PlayBackground = B(white);
+                L.PlayForeground = B(Color.FromRgb(0x12, 0x12, 0x14));
                 break;
             }
 

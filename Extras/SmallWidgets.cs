@@ -97,6 +97,7 @@ internal sealed class SystemView : ScrollViewer, IDisposable
         SetResourceReference(TemplateProperty, "HavenScrollViewer");
         _timer = WidgetUi.Ticker(this, TimeSpan.FromSeconds(2), Update);
         Build();
+        Loaded += (_, _) => Build();
     }
 
     public void Build()
@@ -105,13 +106,31 @@ internal sealed class SystemView : ScrollViewer, IDisposable
         bool ring = _config.BarStyle == "Ring";
         Panel panel = ring ? new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center } : new StackPanel();
         panel.Margin = new Thickness(12, 0, 14, 10);
+        bool studio = TryFindResource("StudioLook") is true;
+        int color = 0;
         foreach (var id in _config.SystemBlocks)
         {
             var name = id.StartsWith("drive:") ? L.F("Laufwerk {0}", id[6..]) : L.T(Blocks.FirstOrDefault(b => b.Id == id).Name ?? id);
             if (id == "cputemp") name = L.T("CPU-Temperatur");
             if (id == "fps") name = "FPS";
             bool bar = id is not ("net" or "uptime" or "fps");
-            _meters.Add((id, new Meter(panel, name, _config.BarStyle, bar)));
+            var meter = new Meter(panel, name, _config.BarStyle, bar);
+            if (studio)
+            {
+                // the same card behind each value as behind each mixer channel
+                var box = (FrameworkElement)panel.Children[^1];
+                if (bar) FenceLook.Paint(box, color++, false);
+                bool round = _config.BarStyle == "Ring" && bar;
+                panel.Children.RemoveAt(panel.Children.Count - 1);
+                box.Margin = new Thickness(0);
+                panel.Children.Add(new Border
+                {
+                    Child = box, CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF)),
+                    Padding = round ? new Thickness(0, 7, 0, 5) : new Thickness(10, 5, 10, 7),
+                    Margin = new Thickness(0, 5, round ? 5 : 0, 0),
+                });
+            }
+            _meters.Add((id, meter));
         }
         Content = panel;
         Update();

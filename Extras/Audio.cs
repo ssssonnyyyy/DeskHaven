@@ -281,8 +281,9 @@ internal sealed class MixerView : ScrollViewer, IDisposable
         try
         {
             var channels = Audio.Channels();
-            var shape = _config.MixerUpright + "|" + string.Join("|", channels.Select(c => c.Id));
-            if (shape != _shape) { _shape = shape; Build(channels); }
+            bool studio = TryFindResource("StudioLook") is true;
+            var shape = studio + "|" + _config.MixerUpright + "|" + string.Join("|", channels.Select(c => c.Id));
+            if (shape != _shape) { _shape = shape; Build(channels, studio); }
             _filling = true;
             foreach (var c in channels)
             {
@@ -301,7 +302,7 @@ internal sealed class MixerView : ScrollViewer, IDisposable
         }
     }
 
-    void Build(List<Channel> channels)
+    void Build(List<Channel> channels, bool studio)
     {
         _rows.Clear();
         bool upright = _config.MixerUpright;
@@ -333,7 +334,7 @@ internal sealed class MixerView : ScrollViewer, IDisposable
             var row = new DockPanel();
             if (upright)
             {
-                row.Width = 62;
+                row.Width = studio ? 54 : 62;
                 name.TextAlignment = value.TextAlignment = TextAlignment.Center;
                 DockPanel.SetDock(name, Dock.Bottom);
                 DockPanel.SetDock(value, Dock.Bottom);
@@ -341,7 +342,7 @@ internal sealed class MixerView : ScrollViewer, IDisposable
                 row.Children.Add(name);
                 row.Children.Add(value);
                 row.Children.Add(slider);
-                row.SetBinding(HeightProperty, new System.Windows.Data.Binding("ViewportHeight") { Source = this, Converter = new Minus(12) });
+                row.SetBinding(HeightProperty, new System.Windows.Data.Binding("ViewportHeight") { Source = this, Converter = new Minus(studio ? 28 : 12) });
             }
             else
             {
@@ -354,7 +355,19 @@ internal sealed class MixerView : ScrollViewer, IDisposable
                 row.Children.Add(head);
                 row.Children.Add(slider);
             }
-            panel.Children.Add(row);
+            if (studio)
+            {
+                FenceLook.Paint(row, _rows.Count, upright);
+                var card = new Border
+                {
+                    Child = row, CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF)),
+                    Padding = upright ? new Thickness(2, 8, 2, 6) : new Thickness(10, 5, 10, 3),
+                    Margin = upright ? new Thickness(0, 0, 5, 0) : new Thickness(0, 5, 0, 0),
+                };
+                if (!upright) row.Margin = new Thickness(0);
+                panel.Children.Add(card);
+            }
+            else panel.Children.Add(row);
             _rows[id] = (slider, value, name);
         }
         Content = panel;

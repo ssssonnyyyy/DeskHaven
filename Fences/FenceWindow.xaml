@@ -31,6 +31,8 @@
         <sys:Double x:Key="ScrollWide">8</sys:Double>
         <CornerRadius x:Key="ScrollCorner">3</CornerRadius>
         <CornerRadius x:Key="FaderCorner">6</CornerRadius>
+        <SolidColorBrush x:Key="KnobRing" Color="Transparent" />
+        <SolidColorBrush x:Key="KnobCore" Color="Transparent" />
 
         <!-- ===== Scroll bar in the fence design: no arrows, thin thumb, widens under the mouse ===== -->
         <Style x:Key="ScrollPageButton" TargetType="RepeatButton">
@@ -180,7 +182,10 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Thumb">
-                        <Grid><Border Width="12" Height="12" CornerRadius="{DynamicResource FaderCorner}" Background="{DynamicResource ProgressFill}" /><Border Width="12" Height="12" CornerRadius="{DynamicResource FaderCorner}" Background="{DynamicResource ProgressFill}" /></Grid>
+                        <Grid><Border Width="12" Height="12" CornerRadius="{DynamicResource FaderCorner}" Background="{DynamicResource ProgressFill}" /><Border Width="12" Height="12" CornerRadius="{DynamicResource FaderCorner}" Background="{DynamicResource ProgressFill}" />
+                            <Border Width="14" Height="14" CornerRadius="7" Background="{DynamicResource KnobRing}" />
+                            <Ellipse Width="6" Height="6" Fill="{DynamicResource KnobCore}" />
+                        </Grid>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
