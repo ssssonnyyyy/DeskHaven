@@ -164,7 +164,7 @@ public partial class FenceWindow : Window
 
     public void CaptureBounds()
     {
-        if (_hwnd == IntPtr.Zero || !GetWindowRect(_hwnd, out var r)) return;
+        if (_hwnd == IntPtr.Zero || _parked || !GetWindowRect(_hwnd, out var r)) return;
         // A minimized window reports the 160x28 icon slot: never store that as the layout.
         if (WindowState == WindowState.Minimized || IsIconic(_hwnd)) return;
         Config.X = r.Left;
@@ -431,9 +431,12 @@ public partial class FenceWindow : Window
                 "" => (340, 240),
                 _ => (340, 360),
             };
+            // A haven whose screen is missing right now (switched off, not woken up yet) keeps its saved place
+            // and goes back there as soon as the screen is there again. Only a new haven gets a place here.
+            _parked = Config.Width > 0 && Config.Height > 0;
             DesktopLayer.PlaceNearCursor(_hwnd, width, height);
             _manager.MoveToFreeSpot(this);
-            _manager.SaveSoon();
+            if (!_parked) _manager.SaveSoon();
         }
         if (CollapseMode) SetShownCollapsed(true);
     }
@@ -445,14 +448,53 @@ public partial class FenceWindow : Window
             handled = true;
             return menuResult;
         }
-        const int WM_SYSCOMMAND = 0x0112, SC_MINIMIZE = 0xF020, WM_SIZE = 0x0005, SIZE_MINIMIZED = 1;
+        const int WM_DISPLAYCHANGE = 0x007E, WM_SYSCOMMAND = 0x0112, SC_MINIMIZE = 0xF020, WM_SIZE = 0x0005, SIZE_MINIMIZED = 1;
         if (msg == WM_WINDOWPOSCHANGING) DesktopLayer.EnforceBottom(lParam);
+        else if (msg == WM_DISPLAYCHANGE) DisplayChanged();
         else if (msg == DesktopLayer.TaskbarCreatedMessage) DesktopLayer.Attach(hwnd); // Explorer restarted
         // Desktop widgets never minimize (Win+M, "minimize all", shell tricks).
         else if (msg == WM_SYSCOMMAND && ((int)wParam & 0xFFF0) == SC_MINIMIZE) handled = true;
         else if (msg == WM_SIZE && (int)wParam == SIZE_MINIMIZED)
             Dispatcher.BeginInvoke(() => { WindowState = WindowState.Normal; DesktopLayer.Attach(hwnd); });
         return IntPtr.Zero;
+    }
+
+    // ------------------------------------------------------------------ screens coming and going
+
+    /// <summary>
+    /// True while the haven is shown somewhere else than its saved place because that screen is missing.
+    /// Then the saved place is never overwritten, unless the user moves or resizes it.
+    /// </summary>
+    bool _parked;
+    DispatcherTimer? _displayTimer;
+
+    RECT SavedRect => new() { Left = Config.X, Top = Config.Y, Right = Config.X + Config.Width, Bottom = Config.Y + Config.Height };
+
+    internal void Unpark() => _parked = false;
+
+    void DisplayChanged()
+    {
+        // right away: Windows may already have pushed the haven over to another screen
+        if (Config.Width > 0 && Config.Height > 0 && !DesktopLayer.IsOnAnyMonitor(SavedRect)) _parked = true;
+        // the screens settle for a moment after waking up or plugging in
+        _displayTimer ??= new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) =>
+        {
+            _displayTimer!.Stop();
+            ReturnToSavedPlace();
+        }, Dispatcher);
+        _displayTimer.Stop();
+        _displayTimer.Start();
+    }
+
+    void ReturnToSavedPlace()
+    {
+        if (Config.Width <= 0 || Config.Height <= 0) return;
+        if (!DesktopLayer.IsOnAnyMonitor(SavedRect)) { _parked = true; return; }
+        if (!_parked) return;
+        _parked = false;
+        _shownCollapsed = false;
+        SetWindowPos(_hwnd, IntPtr.Zero, Config.X, Config.Y, Config.Width, Config.Height, SWP_NOZORDER | SWP_NOACTIVATE);
+        if (CollapseMode) SetShownCollapsed(true);
     }
 
     // ------------------------------------------------------------------ roll-up (manual or docked to a screen edge)
@@ -673,6 +715,7 @@ public partial class FenceWindow : Window
         GetCursorPos(out _resizeCursor);
         GetWindowRect(_hwnd, out _resizeRect);
         _resizeEdge = edge;
+        _parked = false;
         CaptureMouse();
         e.Handled = true;
     }
@@ -766,10 +809,12 @@ public partial class FenceWindow : Window
                 Math.Abs(dy) < SystemParameters.MinimumVerticalDragDistance * s) return;
             if (Config.Locked) return;
             _moving = true;
+            _parked = false;
             // Attached fences move along; with Alt the fence is pulled out of its group.
             _group = Keyboard.Modifiers.HasFlag(ModifierKeys.Alt) || !S.SnapToFences
                 ? new List<(FenceWindow, RECT)>()
                 : _manager.GetAttachedGroup(this).Select(w => (w, w.GetRect())).ToList();
+            foreach (var (w, _) in _group) w.Unpark();
         }
 
         var r = _moveRect;

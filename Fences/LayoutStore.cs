@@ -191,7 +191,7 @@ internal sealed class LayoutStore
         {
             Log.Error(ex);
             try { File.Copy(FilePath, $"{FilePath}.defekt-{DateTime.Now:yyyyMMdd-HHmmss}"); } catch { }
-            layout = new LayoutFile();
+            layout = FromBackup() ?? new LayoutFile();
         }
 
         if (layout.Version < 2)
@@ -204,6 +204,21 @@ internal sealed class LayoutStore
         foreach (var f in layout.Fences) f.Migrate();
         foreach (var f in layout.Removed) f.Migrate();
         return layout;
+    }
+
+    /// <summary>The copy from the save before: an unreadable file must not cost the whole arrangement.</summary>
+    static LayoutFile? FromBackup()
+    {
+        try
+        {
+            var bak = FilePath + ".bak";
+            return File.Exists(bak) ? JsonSerializer.Deserialize<LayoutFile>(File.ReadAllText(bak), Options) : null;
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex);
+            return null;
+        }
     }
 
     public void Save(LayoutFile layout)
