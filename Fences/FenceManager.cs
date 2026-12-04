@@ -145,6 +145,7 @@ public sealed class FenceManager
         "Calendar" => "Kalender",
         "Inbox" => "Eingang",
         "Clock" => "Uhr",
+        "Countdown" => "Countdown",
         "Note" => "Notiz",
         "System" => "System",
         _ => "Medien",

@@ -20,7 +20,7 @@ internal sealed class TrayIcon : IDisposable
         var newMedia = new ToolStripMenuItem("", null, (_, _) => manager.CreateWidget("Media"));
         var newCalendar = new ToolStripMenuItem("", null, (_, _) => manager.CreateWidget("Calendar"));
         var widgets = new ToolStripMenuItem("");
-        var extra = new[] { ("Inbox", "Eingang"), ("Clock", "Uhr"), ("Note", "Notiz"), ("System", "System") }
+        var extra = new[] { ("Inbox", "Eingang"), ("Clock", "Uhr"), ("Countdown", "Countdown"), ("Note", "Notiz"), ("System", "System") }
             .Select(w => (Item: new ToolStripMenuItem("", null, (_, _) => manager.CreateWidget(w.Item1)), Text: w.Item2)).ToArray();
         widgets.DropDownItems.AddRange(extra.Select(x => (ToolStripItem)x.Item).ToArray());
         var search = new ToolStripMenuItem("", null, (_, _) => manager.OpenQuickSearch());

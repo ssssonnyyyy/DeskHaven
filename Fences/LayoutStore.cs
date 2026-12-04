@@ -55,6 +55,17 @@ public sealed class FenceConfig
     public bool ClockSeconds { get; set; }
     public List<string> ClockZones { get; set; } = new();
     public bool ClockConverter { get; set; }
+    /// <summary>Clock face: "" classic, "Stacked", "Analog"; weight, font family and accent color.</summary>
+    public string ClockLayout { get; set; } = "";
+    public string ClockWeight { get; set; } = "";
+    public string ClockFont { get; set; } = "";
+    public string ClockAccent { get; set; } = "";
+    public bool ClockNoDate { get; set; }
+    public bool Clock12h { get; set; }
+    /// <summary>Release countdown: "yyyy-MM-dd HH:mm" in the named zone.</summary>
+    public string CountdownName { get; set; } = "";
+    public string CountdownAt { get; set; } = "";
+    public string CountdownZone { get; set; } = "CET";
     /// <summary>"" = left, "Center", "Right".</summary>
     public string Align { get; set; } = "";
     /// <summary>"" = title always, "Hover" = only under the mouse, "Hidden" = never.</summary>
