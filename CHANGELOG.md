@@ -2,7 +2,7 @@
 
 [English below](#changes-english)
 
-## Unveröffentlicht
+## 0.2.1 – 4. Dezember 2026
 
 ### Behoben
 
@@ -120,7 +120,7 @@ Version 0.1.7 wurde nicht veröffentlicht; alles daraus steckt in 0.1.8.
 
 # Changes (English)
 
-## Unreleased
+## 0.2.1 – December 4, 2026
 
 ### Fixed
 
