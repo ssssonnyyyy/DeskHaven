@@ -48,11 +48,37 @@ internal sealed class MediaView : Grid, IDisposable
     bool _playing, _disposed;
     int _loadVersion;
 
-    public MediaView()
+    public static readonly (string Id, string Name)[] Layouts =
+        { ("", "Klassisch"), ("Poster", "Poster"), ("Record", "Schallplatte"), ("Slim", "Schlank") };
+
+    readonly FenceConfig _config;
+    readonly Border _shade = new() { Visibility = Visibility.Collapsed };
+    readonly Ellipse _hole = new() { Width = 14, Height = 14, Visibility = Visibility.Collapsed };
+    ImageSource? _art;
+
+    /// <summary>The design was changed: bring cover, text and bar into the new shape.</summary>
+    public void Restyle()
     {
+        bool segments = _config.BarStyle == "Segments";
+        var cut = new DrawingBrush(new GeometryDrawing(Brushes.Black, null, new RectangleGeometry(new Rect(0, 0, 6, 10))))
+        {
+            TileMode = TileMode.Tile, ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, 8, 10),
+            ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, 8, 10),
+        };
+        _rail.OpacityMask = _fill.OpacityMask = segments ? cut : null;
+        SetCover(_art);
+        LayoutParts();
+    }
+
+    public MediaView(FenceConfig config)
+    {
+        _config = config;
         Margin = new Thickness(10, 6, 10, 8);
         Background = Brushes.Transparent;
-        _cover.Child = _note;
+        var middle = new Grid();
+        middle.Children.Add(_note);
+        middle.Children.Add(_hole);
+        _cover.Child = middle;
         _note.HorizontalAlignment = HorizontalAlignment.Center;
         _note.VerticalAlignment = VerticalAlignment.Center;
         _note.Opacity = 0.5;
@@ -95,13 +121,18 @@ internal sealed class MediaView : Grid, IDisposable
         _fill.SetResourceReference(Border.BackgroundProperty, "ProgressFill");
 
         Children.Add(_cover);
+        Children.Add(_shade);
         Children.Add(_info);
+        _hole.SetResourceReference(Shape.FillProperty, "HoverBrush");
+        _hole.Stroke = Brushes.Black;
+        _hole.StrokeThickness = 2;
 
         _tick = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
         _tick.Tick += (_, _) => UpdateProgress();
         SizeChanged += (_, _) => LayoutParts();
         IsVisibleChanged += (_, _) => UpdateTimer();
 
+        Restyle();
         ShowNothing();
         Connect();
     }
@@ -119,6 +150,46 @@ internal sealed class MediaView : Grid, IDisposable
 
         RowDefinitions.Clear();
         ColumnDefinitions.Clear();
+        // back to the neutral state, then shape the chosen design
+        SetColumn(_info, 0); SetRow(_info, 0);
+        _shade.Visibility = _hole.Visibility = Visibility.Collapsed;
+        _shade.Background = null;
+        _cover.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _cover.VerticalAlignment = VerticalAlignment.Stretch;
+        _cover.SetResourceReference(Border.CornerRadiusProperty, "CoverCorner");
+        _cover.Width = _cover.Height = double.NaN;
+        _info.VerticalAlignment = VerticalAlignment.Center;
+        bool poster = _config.PlayerLayout == "Poster";
+        foreach (var text in new[] { _title, _artist, _source })
+            if (poster) text.Foreground = Brushes.White; else text.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+        foreach (var path in new[] { _prevIcon, _nextIcon })
+            if (poster) path.Fill = Brushes.White; else path.SetResourceReference(Shape.FillProperty, "TextBrush");
+
+        if (poster)
+        {
+            // the cover fills the whole widget, text and buttons lie on a dark fade at the bottom
+            _cover.Visibility = Visibility.Visible;
+            _shade.Visibility = Visibility.Visible;
+            _shade.SetResourceReference(Border.CornerRadiusProperty, "CoverCorner");
+            _shade.Background = new LinearGradientBrush(Color.FromArgb(0x30, 0, 0, 0), Color.FromArgb(0xE0, 0, 0, 0), 90);
+            _info.VerticalAlignment = VerticalAlignment.Bottom;
+            _info.Margin = new Thickness(10, 0, 10, 8);
+            _title.TextAlignment = _artist.TextAlignment = _source.TextAlignment = TextAlignment.Center;
+            _source.Visibility = h >= 190 ? Visibility.Visible : Visibility.Collapsed;
+            _artist.Visibility = h >= 120 ? Visibility.Visible : Visibility.Collapsed;
+            return;
+        }
+        _artist.Visibility = Visibility.Visible;
+        if (_config.PlayerLayout == "Slim")
+        {
+            _cover.Visibility = Visibility.Collapsed;
+            _info.Margin = new Thickness(0);
+            _title.TextAlignment = _artist.TextAlignment = _source.TextAlignment = TextAlignment.Center;
+            _artist.Visibility = h >= 110 ? Visibility.Visible : Visibility.Collapsed;
+            _source.Visibility = Visibility.Collapsed;
+            return;
+        }
+
         if (wide)
         {
             ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -135,10 +206,16 @@ internal sealed class MediaView : Grid, IDisposable
         _cover.Visibility = showCover ? Visibility.Visible : Visibility.Collapsed;
         _cover.Width = _cover.Height = Math.Max(0, size);
         _cover.VerticalAlignment = VerticalAlignment.Center;
+        _cover.HorizontalAlignment = HorizontalAlignment.Center;
+        if (_config.PlayerLayout == "Record" && showCover)
+        {
+            _cover.CornerRadius = new CornerRadius(_cover.Width / 2);
+            _hole.Visibility = Visibility.Visible;
+        }
         var align = wide ? TextAlignment.Left : TextAlignment.Center;
         _title.TextAlignment = _artist.TextAlignment = _source.TextAlignment = align;
         _source.Visibility = !wide || h >= 112 ? Visibility.Visible : Visibility.Collapsed;
-    }
+        }
 
     // ---------------------------------------------------------------- sessions
 
@@ -266,6 +343,7 @@ internal sealed class MediaView : Grid, IDisposable
 
     void SetCover(ImageSource? image)
     {
+        _art = image;
         if (image == null)
         {
             _cover.SetResourceReference(Border.BackgroundProperty, "HoverBrush");

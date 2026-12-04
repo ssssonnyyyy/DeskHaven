@@ -26,7 +26,7 @@ public partial class FenceWindow : Window
               CmdNewFence = 0x8005, CmdRemoveFence = 0x8006, CmdLock = 0x8007, CmdCollapse = 0x8008,
               CmdDetachTab = 0x8009, CmdSettings = 0x800A, CmdLabels = 0x800B, CmdCustomColor = 0x800C,
               CmdColorDefault = 0x800D, CmdStyleDefault = 0x800E, CmdOpacityDefault = 0x800F, CmdIconDefault = 0x8010,
-              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C, CmdPickCover = 0x801D, CmdClearCover = 0x801E, CmdLookPanel = 0x801F, CmdSeconds = 0x8020, CmdConverter = 0x8021, CmdZoneBase = 0x8600, CmdAddTab = 0x8030, CmdRemoveTab = 0x8031, CmdAlignLeft = 0x8032, CmdAlignCenter = 0x8033, CmdAlignRight = 0x8034, CmdTitleAlways = 0x8035, CmdTitleHover = 0x8036, CmdTitleNone = 0x8037, CmdNewCountdown = 0x8038, CmdGetHwInfo = 0x803C, CmdBlockBase = 0x8750, CmdBarBase = 0x87A0, CmdEditCountdown = 0x8039, CmdNoDate = 0x803A, Cmd12h = 0x803B, CmdClockLayout = 0x8700, CmdClockWeight = 0x8710, CmdClockFont = 0x8720, CmdClockAccent = 0x8730,
+              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C, CmdPickCover = 0x801D, CmdClearCover = 0x801E, CmdLookPanel = 0x801F, CmdSeconds = 0x8020, CmdConverter = 0x8021, CmdZoneBase = 0x8600, CmdAddTab = 0x8030, CmdRemoveTab = 0x8031, CmdAlignLeft = 0x8032, CmdAlignCenter = 0x8033, CmdAlignRight = 0x8034, CmdTitleAlways = 0x8035, CmdTitleHover = 0x8036, CmdTitleNone = 0x8037, CmdNewCountdown = 0x8038, CmdGetHwInfo = 0x803C, CmdBlockBase = 0x8750, CmdBarBase = 0x87A0, CmdNewMixer = 0x803D, CmdNewDevices = 0x803E, CmdMixerLying = 0x803F, CmdMixerUpright = 0x8040, CmdEditCountdown = 0x8039, CmdNoDate = 0x803A, Cmd12h = 0x803B, CmdClockLayout = 0x8700, CmdClockWeight = 0x8710, CmdClockFont = 0x8720, CmdClockAccent = 0x8730,
               CmdOpacityBase = 0x8100, CmdStyleBase = 0x8200, CmdColorBase = 0x8300, CmdIconBase = 0x8400,
               CmdSortBase = 0x8500;
 
@@ -117,7 +117,9 @@ public partial class FenceWindow : Window
 
         IDisposable? widget = config.Widget switch
         {
-            "Media" => new MediaView(),
+            "Media" => new MediaView(config),
+            "Mixer" => new MixerView(config),
+            "Devices" => new DevicesView(),
             "Calendar" => new CalendarView(),
             "Inbox" => new InboxView(manager.HavenFolders),
             "Clock" => new ClockView(config),
@@ -215,7 +217,9 @@ public partial class FenceWindow : Window
         Resources["ControlCorner"] = look.ControlCorner;
         Resources["CoverCorner"] = look.CoverCorner;
         Resources["ProgressFill"] = look.ProgressFill;
-        Resources["ProgressHeight"] = look.ProgressHeight;
+        Resources["ProgressHeight"] = Config.BarStyle switch { "Thick" => 11.0, "Line" => 2.0, "Segments" => 9.0, _ => look.ProgressHeight };
+        Resources["FaderCorner"] = new CornerRadius(look.BarCorner.TopLeft == 0 ? 0 : 6);
+        ApplyScrollStyle(look);
         WidgetHost.Effect = look.TextShadow ? Shadow : null;
 
         Root.CornerRadius = look.Outer;
@@ -259,6 +263,31 @@ public partial class FenceWindow : Window
         if (!EdgeDocking && _hwnd != IntPtr.Zero) Undock(); // switched off while docked
         if (_shownCollapsed && _hwnd != IntPtr.Zero) ResizeCollapsed();
         if (IsLoaded) Refresh(); // icon size may have changed
+    }
+
+    public static readonly (string Id, string Name)[] ScrollStyles =
+        { ("", "Wie das Design"), ("Fine", "Fein"), ("Thick", "Breit"), ("Square", "Eckig"), ("Round", "Rund"), ("None", "Unsichtbar") };
+
+    void ApplyScrollStyle(FenceLook look)
+    {
+        double thin = look.ScrollThin, wide = look.ScrollWide, corner = look.ScrollCorner.TopLeft;
+        switch (Config.ScrollStyle)
+        {
+            case "Fine": (thin, wide, corner) = (2, 4, 1); break;
+            case "Thick": (thin, wide) = (9, 12); break;
+            case "Square": (thin, wide, corner) = (6, 10, 0); break;
+            case "Round": (thin, wide, corner) = (7, 9, 3.5); break;
+            case "None": (thin, wide) = (0, 0); break;
+        }
+        Resources["ScrollThin"] = thin;
+        Resources["ScrollWide"] = wide;
+        Resources["ScrollCorner"] = new CornerRadius(corner);
+        if (Config.ScrollColor is not { } hex) return;
+        var color = FenceLook.ParseColor(hex, Colors.Gray);
+        SolidColorBrush Shade(byte alpha) => new(Color.FromArgb(alpha, color.R, color.G, color.B));
+        Resources["ScrollThumbBrush"] = Shade(0xC0);
+        Resources["ScrollThumbHoverBrush"] = Shade(0xFF);
+        Resources["ScrollTrackBrush"] = Shade(0x30);
     }
 
     /// <summary>
@@ -352,6 +381,8 @@ public partial class FenceWindow : Window
                 "Media" => (360, 170),
                 "Clock" => (260, 150),
                 "System" => (280, 190),
+                "Mixer" => (320, 260),
+                "Devices" => (280, 180),
                 "Note" => (300, 220),
                 "Countdown" => (300, 170),
                 "Inbox" => (360, 380),
@@ -1271,6 +1302,13 @@ public partial class FenceWindow : Window
                 MenuEntry.Separator,
             });
         }
+        if (Config.Widget == "Mixer")
+            custom.InsertRange(0, new MenuEntry[]
+            {
+                new(CmdMixerLying, L.T("Regler liegend"), !Config.MixerUpright),
+                new(CmdMixerUpright, L.T("Regler hochkant"), Config.MixerUpright),
+                MenuEntry.Separator,
+            });
         if (Config.Widget == "Countdown")
             custom.InsertRange(0, new MenuEntry[] { new(CmdEditCountdown, L.T("Release ändern…")), MenuEntry.Separator });
         if (!Config.IsWidget) custom.Add(new(CmdAddTab, L.T("Neuer Tab")));
@@ -1296,6 +1334,8 @@ public partial class FenceWindow : Window
                 new(CmdNewCountdown, L.T("Countdown")),
                 new(CmdNewNote, L.T("Notiz")),
                 new(CmdNewSystem, L.T("System")),
+                new(CmdNewMixer, L.T("Lautstärkemixer")),
+                new(CmdNewDevices, L.T("Audioausgabe")),
             }),
             new MenuEntry(CmdSettings, L.T("Einstellungen…")),
             new MenuEntry(CmdRemoveFence, removeBlocked ? L.T("DeskHaven entfernen (gesperrt)") : Config.IsWidget ? L.T("Widget entfernen…") : L.T("DeskHaven entfernen…"), Enabled: !removeBlocked),
@@ -1406,6 +1446,14 @@ public partial class FenceWindow : Window
             case CmdGetHwInfo:
                 Process.Start(new ProcessStartInfo("https://www.hwinfo.com/download/") { UseShellExecute = true });
                 break;
+            case CmdNewMixer: _manager.CreateWidget("Mixer"); break;
+            case CmdNewDevices: _manager.CreateWidget("Devices"); break;
+            case CmdMixerLying:
+            case CmdMixerUpright:
+                Config.MixerUpright = id == CmdMixerUpright;
+                (WidgetHost.Content as MixerView)?.Rebuild();
+                _manager.SaveSoon();
+                break;
             case CmdTitleAlways: Config.TitleMode = ""; LookChanged(); break;
             case CmdTitleHover: Config.TitleMode = "Hover"; LookChanged(); break;
             case CmdTitleNone: Config.TitleMode = "Hidden"; LookChanged(); break;
@@ -1428,6 +1476,8 @@ public partial class FenceWindow : Window
 
     internal void LookChanged()
     {
+        (WidgetHost.Content as MediaView)?.Restyle();
+        (WidgetHost.Content as SystemView)?.Build();
         ApplyAppearance();
         _manager.SaveSoon();
     }

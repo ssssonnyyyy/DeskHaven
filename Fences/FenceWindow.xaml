@@ -30,6 +30,7 @@
         <sys:Double x:Key="ScrollThin">4</sys:Double>
         <sys:Double x:Key="ScrollWide">8</sys:Double>
         <CornerRadius x:Key="ScrollCorner">3</CornerRadius>
+        <CornerRadius x:Key="FaderCorner">6</CornerRadius>
 
         <!-- ===== Scroll bar in the fence design: no arrows, thin thumb, widens under the mouse ===== -->
         <Style x:Key="ScrollPageButton" TargetType="RepeatButton">
@@ -170,6 +171,81 @@
         </Style>
         <!-- buttons with a caption are wide: they need a real radius, not a circle -->
         <Style x:Key="HavenTextButton" TargetType="Button" BasedOn="{StaticResource HavenPlayButton}">
+            <Setter Property="Tag" Value="{DynamicResource TextButtonCorner}" />
+        </Style>
+
+        <!-- ===== Volume faders, drawn like the bars of the design ===== -->
+        <Style x:Key="FaderThumb" TargetType="Thumb">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border Width="13" Height="13" CornerRadius="{DynamicResource FaderCorner}" Background="{DynamicResource ProgressFill}" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="FaderFill" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Grid Background="Transparent">
+                            <Border Height="{DynamicResource ProgressHeight}" CornerRadius="{DynamicResource BarCorner}"
+                                    Background="{DynamicResource ProgressFill}" VerticalAlignment="Center" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="FaderFillUpright" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Grid Background="Transparent">
+                            <Border Width="{DynamicResource ProgressHeight}" CornerRadius="{DynamicResource BarCorner}"
+                                    Background="{DynamicResource ProgressFill}" HorizontalAlignment="Center" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="HavenFader" TargetType="Slider">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid Height="20" Background="Transparent">
+                            <Border Height="{DynamicResource ProgressHeight}" CornerRadius="{DynamicResource BarCorner}"
+                                    Background="{DynamicResource HoverBrush}" VerticalAlignment="Center" />
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource FaderFill}" Command="Slider.DecreaseLarge" /></Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource ScrollPageButton}" Command="Slider.IncreaseLarge" /></Track.IncreaseRepeatButton>
+                                <Track.Thumb><Thumb Style="{StaticResource FaderThumb}" /></Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="HavenFaderUpright" TargetType="Slider">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid Width="26" Background="Transparent">
+                            <Border Width="{DynamicResource ProgressHeight}" CornerRadius="{DynamicResource BarCorner}"
+                                    Background="{DynamicResource HoverBrush}" HorizontalAlignment="Center" />
+                            <Track x:Name="PART_Track" Orientation="Vertical">
+                                <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource FaderFillUpright}" Command="Slider.DecreaseLarge" /></Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource ScrollPageButton}" Command="Slider.IncreaseLarge" /></Track.IncreaseRepeatButton>
+                                <Track.Thumb><Thumb Style="{StaticResource FaderThumb}" /></Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="HavenDeviceButton" TargetType="Button" BasedOn="{StaticResource HavenButton}">
             <Setter Property="Tag" Value="{DynamicResource TextButtonCorner}" />
         </Style>
 

@@ -58,6 +58,12 @@ public sealed class FenceConfig
     /// <summary>Blocks of the system widget, in order; drives are "drive:C:".</summary>
     public List<string> SystemBlocks { get; set; } = new();
     public string BarStyle { get; set; } = "";
+    public bool MixerUpright { get; set; }
+    /// <summary>Own design of the scroll bar ("" = like the design) and its color (null = like the design).</summary>
+    public string ScrollStyle { get; set; } = "";
+    public string? ScrollColor { get; set; }
+    /// <summary>"" = classic player, "Poster", "Record", "Slim".</summary>
+    public string PlayerLayout { get; set; } = "";
     /// <summary>Clock face: "" classic, "Stacked", "Analog"; weight, font family and accent color.</summary>
     public string ClockLayout { get; set; } = "";
     public string ClockWeight { get; set; } = "";
@@ -120,6 +126,9 @@ public sealed class FenceConfig
     public void CopyLookFrom(FenceConfig other)
     {
         Align = other.Align;
+        BarStyle = other.BarStyle;
+        ScrollStyle = other.ScrollStyle;
+        ScrollColor = other.ScrollColor;
         TitleMode = other.TitleMode;
         Style = other.Style;
         Color = other.Color;

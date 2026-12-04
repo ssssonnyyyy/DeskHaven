@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using DeskHaven.Extras;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -15,6 +17,7 @@ internal sealed class LookWindow : Window
     readonly FenceManager _manager;
     readonly StackPanel _panel = new() { Margin = new Thickness(16, 6, 16, 14) };
     readonly (string? Style, string? Color, int? Opacity, int? Icon, bool? Labels, bool? Bottom) _before;
+    readonly (string Scroll, string? ScrollColor, string Player, string Bar) _beforeParts;
 
     public static void Open(FenceWindow fence, FenceManager manager)
     {
@@ -31,16 +34,18 @@ internal sealed class LookWindow : Window
         _manager = manager;
         var c = fence.Config;
         _before = (c.Style, c.Color, c.Opacity, c.IconSize, c.ShowLabels, c.TitleBottom);
+        _beforeParts = (c.ScrollStyle, c.ScrollColor, c.PlayerLayout, c.BarStyle);
         Title = L.T("Aussehen anpassen");
         Width = 340;
         SizeToContent = SizeToContent.Height;
+        MaxHeight = SystemParameters.WorkArea.Height;
         ResizeMode = ResizeMode.NoResize;
         Topmost = true;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
         Background = new SolidColorBrush(Color.FromRgb(0x1E, 0x1E, 0x1E));
         Foreground = new SolidColorBrush(Color.FromRgb(0xED, 0xED, 0xED));
-        Content = _panel;
+        Content = new ScrollViewer { Content = _panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         Build();
     }
 
@@ -102,19 +107,67 @@ internal sealed class LookWindow : Window
         }
         _panel.Children.Add(Check("Titel unten statt oben anzeigen", c.TitleBottom ?? S.TitleBottom, v => c.TitleBottom = v));
 
+        if (c.Widget is not ("Clock" or "Countdown" or "Note"))
+        {
+            Head("Scrollleiste");
+            Options(FenceWindow.ScrollStyles, c.ScrollStyle, v => c.ScrollStyle = v);
+            var tints = new WrapPanel();
+            tints.Children.Add(Choice(L.T("Wie das Design"), c.ScrollColor == null, () => { c.ScrollColor = null; Changed(); }));
+            foreach (var hex in new[] { "#FFFFFF", "#5AA0FF", "#46C7A0", "#F0B34A", "#E86A92", "#9B7BEA" })
+            {
+                var dot = new Border
+                {
+                    Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Margin = new Thickness(0, 1, 5, 5),
+                    Background = new SolidColorBrush(FenceLook.ParseColor(hex, Colors.Gray)), Cursor = Cursors.Hand,
+                    BorderThickness = new Thickness(c.ScrollColor == hex ? 3 : 1), BorderBrush = c.ScrollColor == hex ? Brushes.White : Brushes.Gray,
+                };
+                dot.MouseLeftButtonUp += (_, _) => { c.ScrollColor = hex; Changed(); };
+                tints.Children.Add(dot);
+            }
+            tints.Children.Add(Choice("+", false, () =>
+            {
+                using var dlg = new System.Windows.Forms.ColorDialog { FullOpen = true };
+                if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+                c.ScrollColor = FenceLook.ToHex(Color.FromRgb(dlg.Color.R, dlg.Color.G, dlg.Color.B));
+                Changed();
+            }));
+            _panel.Children.Add(tints);
+        }
+        if (c.Widget == "Media")
+        {
+            Head("Player-Design");
+            Options(MediaView.Layouts, c.PlayerLayout, v => c.PlayerLayout = v);
+        }
+        if (c.Widget is "Media" or "System" or "Mixer")
+        {
+            Head("Balken-Design");
+            Options(c.Widget == "System" ? SystemView.Bars : c.Widget == "Media" ? SystemView.Bars.Where(b => b.Id != "Ring").ToArray()
+                : SystemView.Bars.Where(b => b.Id is "" or "Thick" or "Line").ToArray(), c.BarStyle, v => c.BarStyle = v);
+        }
+
         var buttons = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
         buttons.Children.Add(Choice(L.T("Fertig"), false, Close));
         buttons.Children.Add(Choice(L.T("Rückgängig"), false, () =>
         {
             (c.Style, c.Color, c.Opacity, c.IconSize, c.ShowLabels, c.TitleBottom) = _before;
+            (c.ScrollStyle, c.ScrollColor, c.PlayerLayout, c.BarStyle) = _beforeParts;
             Changed();
         }));
         buttons.Children.Add(Choice(L.T("Standard"), false, () =>
         {
             (c.Style, c.Color, c.Opacity, c.IconSize, c.ShowLabels, c.TitleBottom) = (null, null, null, null, null, null);
+            (c.ScrollStyle, c.ScrollColor, c.PlayerLayout, c.BarStyle) = ("", null, "", "");
             Changed();
         }));
         _panel.Children.Add(buttons);
+    }
+
+    void Options((string Id, string Name)[] options, string current, Action<string> set)
+    {
+        var row = new WrapPanel();
+        foreach (var (id, name) in options)
+            row.Children.Add(Choice(L.T(name), current == id, () => { set(id); Changed(); }));
+        _panel.Children.Add(row);
     }
 
     void Head(string text) => _panel.Children.Add(new TextBlock

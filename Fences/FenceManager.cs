@@ -148,6 +148,8 @@ public sealed class FenceManager
         "Countdown" => "Countdown",
         "Note" => "Notiz",
         "System" => "System",
+        "Mixer" => "Lautstärke",
+        "Devices" => "Audioausgabe",
         _ => "Medien",
     };
 
