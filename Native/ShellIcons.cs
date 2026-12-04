@@ -10,7 +10,45 @@ internal static class ShellIcons
 {
     const int SIIGBF_RESIZETOFIT = 0x0;
 
+    /// <summary>
+    /// The shell's own scaling to small sizes leaves jagged edges, so the large picture is requested
+    /// and scaled down with high quality. Only the small result is kept in memory.
+    /// </summary>
     public static ImageSource? Get(string path, int sizePx)
+    {
+        var large = Load(path, Math.Max(256, sizePx));
+        if (large is BitmapSource padded && IsPadded(padded)) large = Load(path, Math.Max(48, sizePx));
+        if (large is not BitmapSource b || Math.Max(b.PixelWidth, b.PixelHeight) <= sizePx) return large;
+        double scale = (double)sizePx / Math.Max(b.PixelWidth, b.PixelHeight);
+        int w = Math.Max(1, (int)Math.Round(b.PixelWidth * scale)), h = Math.Max(1, (int)Math.Round(b.PixelHeight * scale));
+        var visual = new DrawingVisual();
+        RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);
+        using (var dc = visual.RenderOpen()) dc.DrawImage(b, new System.Windows.Rect(0, 0, w, h));
+        var result = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+        result.Render(visual);
+        result.Freeze();
+        return result;
+    }
+
+    /// <summary>
+    /// Programs without a large icon come back as a small one in the middle of an empty (sometimes framed)
+    /// canvas: then nothing but the outermost pixels lies outside the central half.
+    /// </summary>
+    static bool IsPadded(BitmapSource b)
+    {
+        int w = b.PixelWidth, h = b.PixelHeight;
+        if (w < 128 || h < 128 || b.Format.BitsPerPixel != 32) return false;
+        var px = new byte[w * h * 4];
+        b.CopyPixels(px, w * 4, 0);
+        int edge = w / 16; // the frame and its shadow
+        for (int y = edge; y < h - edge; y++)
+            for (int x = edge; x < w - edge; x++)
+                if (px[(y * w + x) * 4 + 3] > 16 && (x < w / 4 || x >= w * 3 / 4 || y < h / 4 || y >= h * 3 / 4))
+                    return false;
+        return true;
+    }
+
+    static ImageSource? Load(string path, int sizePx)
     {
         IntPtr hbmp = IntPtr.Zero;
         object? factoryObj = null;

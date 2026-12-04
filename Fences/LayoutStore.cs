@@ -51,6 +51,10 @@ public sealed class FenceConfig
     /// <summary>Text of a note widget.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Note { get; set; }
+    /// <summary>Clock widget: seconds, extra time zones (Windows ids) and the converter row.</summary>
+    public bool ClockSeconds { get; set; }
+    public List<string> ClockZones { get; set; } = new();
+    public bool ClockConverter { get; set; }
     /// <summary>Show game covers instead of icons.</summary>
     public bool CoverView { get; set; }
 

@@ -42,6 +42,8 @@ Kantig, Abgerundet, Kristall und Bonbon, jeweils mit eigener Farbe und Deckkraft
 
 ![Die vier Designs: oben Kantig und Abgerundet, unten Kristall und Bonbon](bilder/designs.png)
 
+**Ausprobieren:** Rechtsklick auf ein Haven → „Aussehen anpassen…“. Jeder Klick auf Design, Farbe oder Deckkraft ist sofort am Haven zu sehen.
+
 ## Einstellungen
 
 Hier gilt der Standard für alle Havens. Was du an einem Haven einzeln einstellst, hat Vorrang.
@@ -57,7 +59,7 @@ Hier gilt der Standard für alle Havens. Was du an einem Haven einzeln einstells
 Rechtsklick auf ein Haven:
 
 - **Sortieren nach → Zuletzt gespielt**: zuletzt Gestartetes steht oben. Bei Steam-Verknüpfungen zählt auch, was Steam selbst gespeichert hat.
-- **Spiele-Cover anzeigen**: große Cover statt Symbole. Die Bilder kommen aus dem Zwischenspeicher von Steam auf deinem PC; ohne Cover bleibt das Symbol.
+- **Spiele-Cover anzeigen**: große Cover statt Symbole. Die Bilder kommen aus dem Zwischenspeicher von Steam auf deinem PC; ohne Cover bleibt das Symbol. Über Rechtsklick auf ein Spiel → „Eigenes Cover wählen…“ setzt du selbst ein Bild, zum Beispiel für Spiele, die nicht aus Steam kommen.
 
 ## Farbe passend zum Hintergrundbild
 
@@ -98,7 +100,7 @@ Menü → „Weitere Widgets“.
 ![Eingang, Uhr, Systemwerte, Notiz und ein Spiele-Haven mit Covern](bilder/neu.png)
 
 - **Eingang**: zeigt, was in den letzten 7 Tagen in Downloads und auf dem Desktop dazugekommen ist, und schlägt ein passendes Haven vor. Verschoben wird nur auf Klick, die letzte Verschiebung lässt sich zurückholen. „✕“ blendet einen Eintrag aus.
-- **Uhr**: Uhrzeit und Datum.
+- **Uhr**: Uhrzeit und Datum. Per Rechtsklick: Sekunden, Weltuhr mit weiteren Städten und „Zeit umrechnen“ (z. B. 14:00 in Los Angeles = wann bei dir). Für mehr Zeilen das Fenster größer ziehen.
 - **Notiz**: einfach hineinschreiben, wird gespeichert.
 - **System**: Auslastung von Prozessor und Arbeitsspeicher, freier Platz auf dem Systemlaufwerk. Temperaturen werden nicht angezeigt.
 

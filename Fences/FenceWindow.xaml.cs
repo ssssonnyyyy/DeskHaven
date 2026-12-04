@@ -26,7 +26,7 @@ public partial class FenceWindow : Window
               CmdNewFence = 0x8005, CmdRemoveFence = 0x8006, CmdLock = 0x8007, CmdCollapse = 0x8008,
               CmdDetachTab = 0x8009, CmdSettings = 0x800A, CmdLabels = 0x800B, CmdCustomColor = 0x800C,
               CmdColorDefault = 0x800D, CmdStyleDefault = 0x800E, CmdOpacityDefault = 0x800F, CmdIconDefault = 0x8010,
-              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C,
+              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C, CmdPickCover = 0x801D, CmdClearCover = 0x801E, CmdLookPanel = 0x801F, CmdSeconds = 0x8020, CmdConverter = 0x8021, CmdZoneBase = 0x8600,
               CmdOpacityBase = 0x8100, CmdStyleBase = 0x8200, CmdColorBase = 0x8300, CmdIconBase = 0x8400,
               CmdSortBase = 0x8500;
 
@@ -115,7 +115,7 @@ public partial class FenceWindow : Window
             "Media" => new MediaView(),
             "Calendar" => new CalendarView(),
             "Inbox" => new InboxView(manager.HavenFolders),
-            "Clock" => new ClockView(),
+            "Clock" => new ClockView(config),
             "Note" => new NoteView(config, manager.SaveSoon),
             "System" => new SystemView(),
             _ => null,
@@ -724,6 +724,11 @@ public partial class FenceWindow : Window
         if (_titlePressed) EndTitlePress();
     }
 
+    internal void ClearSelection()
+    {
+        if (!_menuOpen && Items.SelectedItems.Count > 0) Items.SelectedItems.Clear();
+    }
+
     // ------------------------------------------------------------------ tabs
 
     void SwitchTab(int index)
@@ -1062,7 +1067,13 @@ public partial class FenceWindow : Window
     {
         var sel = Selected();
         if (sel.Count == 0) return;
-        ShellContextMenu.ShowForItems(_hwnd, sel.Select(i => i.Path).ToList(), pt,
+        List<MenuEntry>? cover = null;
+        if (Config.CoverView && sel.Count == 1)
+        {
+            cover = new List<MenuEntry> { new(CmdPickCover, L.T("Eigenes Cover wählen…")) };
+            if (GameInfo.OwnCover(sel[0].Path) != null) cover.Add(new(CmdClearCover, L.T("Eigenes Cover entfernen")));
+        }
+        var picked = ShellContextMenu.ShowForItems(_hwnd, sel.Select(i => i.Path).ToList(), pt,
             Keyboard.Modifiers.HasFlag(ModifierKeys.Shift), verb =>
             {
                 if (string.Equals(verb, "rename", StringComparison.OrdinalIgnoreCase))
@@ -1076,7 +1087,18 @@ public partial class FenceWindow : Window
                     return true;
                 }
                 return false;
-            });
+            }, cover);
+        if (picked.CustomId == CmdPickCover)
+        {
+            var dlg = new OpenFileDialog { Filter = L.T("Bilder") + "|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp" };
+            if (dlg.ShowDialog(this) == true) GameInfo.SetOwnCover(sel[0].Path, dlg.FileName);
+        }
+        else if (picked.CustomId == CmdClearCover)
+        {
+            GameInfo.SetOwnCover(sel[0].Path, null);
+            sel[0].Cover = null;
+        }
+        if (Config.CoverView) LoadCovers(_items.ToList());
         RefreshSoon();
     }
 
@@ -1117,6 +1139,10 @@ public partial class FenceWindow : Window
 
         var sortSub = SortModes.Select((m, i) => new MenuEntry(CmdSortBase + i, L.T(m.Name), Tab.SortBy == m.Id)).ToList();
 
+        bool clock = Config.Widget == "Clock";
+        var zoneSub = ClockView.Zones.Select((z, i) =>
+            new MenuEntry(CmdZoneBase + i, L.T(z.Name), Config.ClockZones.Contains(z.Id))).ToList();
+
         bool removeBlocked = Config.Locked && S.DeleteProtection;
         var custom = new List<MenuEntry>
         {
@@ -1124,6 +1150,7 @@ public partial class FenceWindow : Window
             new(CmdEdgeDock, L.T("Am Bildschirmrand automatisch einklappen"), EdgeDocking, Enabled: S.DockAtScreenEdge),
             new(CmdLock, L.T("Position und Größe sperren"), Config.Locked),
             MenuEntry.Separator,
+            new(CmdLookPanel, L.T("Aussehen anpassen…")),
             new(0, L.T("Design"), Sub: styleSub),
             new(0, L.T("Farbe"), Sub: colorSub),
             new(0, L.T("Deckkraft"), Sub: opacitySub),
@@ -1134,6 +1161,14 @@ public partial class FenceWindow : Window
             MenuEntry.Separator,
             new(CmdRenameFence, Config.Tabs.Count > 1 ? L.T("Tab umbenennen") : Config.IsWidget ? L.T("Widget umbenennen") : L.T("DeskHaven umbenennen")),
         };
+        if (clock)
+            custom.InsertRange(0, new MenuEntry[]
+            {
+                new(CmdSeconds, L.T("Sekunden anzeigen"), Config.ClockSeconds),
+                new(0, L.T("Weltuhr"), Sub: zoneSub),
+                new(CmdConverter, L.T("Zeit umrechnen"), Config.ClockConverter),
+                MenuEntry.Separator,
+            });
         if (Config.Tabs.Count > 1) custom.Add(new(CmdDetachTab, L.T("Tab als eigenes DeskHaven lösen")));
         custom.AddRange(new[]
         {
@@ -1227,13 +1262,27 @@ public partial class FenceWindow : Window
                 _items.Clear();
                 LookChanged();
                 break;
+            case CmdLookPanel: LookWindow.Open(this, _manager); break;
+            case CmdSeconds: Config.ClockSeconds = !Config.ClockSeconds; ClockChanged(); break;
+            case CmdConverter: Config.ClockConverter = !Config.ClockConverter; ClockChanged(); break;
+            case int z when z >= CmdZoneBase && z < CmdZoneBase + ClockView.Zones.Length:
+                var zone = ClockView.Zones[z - CmdZoneBase].Id;
+                if (!Config.ClockZones.Remove(zone)) Config.ClockZones.Add(zone);
+                ClockChanged();
+                break;
             case CmdCalendarSetup: Agenda.CalendarSetup.Open(); break;
             case CmdSettings: _manager.OpenSettings(); break;
             case CmdRemoveFence: ConfirmRemove(); break;
         }
     }
 
-    void LookChanged()
+    void ClockChanged()
+    {
+        (WidgetHost.Content as ClockView)?.Build();
+        _manager.SaveSoon();
+    }
+
+    internal void LookChanged()
     {
         ApplyAppearance();
         _manager.SaveSoon();

@@ -49,7 +49,7 @@ internal static class ShellContextMenu
 
     /// <param name="intercept">Called with the chosen verb before it runs; return true to handle it yourself.</param>
     public static Result ShowForItems(IntPtr owner, IReadOnlyList<string> paths, POINT pt, bool extended,
-        Func<string?, bool>? intercept = null)
+        Func<string?, bool>? intercept = null, IReadOnlyList<MenuEntry>? custom = null)
     {
         var pidls = new List<IntPtr>();
         IntPtr parentPtr = IntPtr.Zero, cmPtr = IntPtr.Zero;
@@ -73,7 +73,7 @@ internal static class ShellContextMenu
             cmObj = Marshal.GetObjectForIUnknown(cmPtr);
 
             uint flags = CMF_NORMAL | CMF_CANRENAME | (extended ? CMF_EXTENDEDVERBS : 0);
-            return Track(owner, cmObj, pt, flags, null, null, intercept);
+            return Track(owner, cmObj, pt, flags, custom, null, intercept);
         }
         finally
         {

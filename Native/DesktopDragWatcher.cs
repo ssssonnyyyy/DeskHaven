@@ -30,6 +30,8 @@ internal sealed class DesktopDragWatcher : IDisposable
     [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr hook, int nCode, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT pt);
     [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+    [DllImport("user32.dll")] internal static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder sb, int max);
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr w, IntPtr l);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string? name);
@@ -39,7 +41,10 @@ internal sealed class DesktopDragWatcher : IDisposable
     IntPtr _hook;
     POINT _start;
     IntPtr _list;
-    bool _tracking;
+    bool _tracking, _startedOnIcon;
+
+    /// <summary>Any mouse button went down; carries the top level window under the pointer.</summary>
+    public event Action<IntPtr>? Pressed;
 
     public event Action<RECT>? Drawn;
     public bool Enabled { get; set; } = true;
@@ -54,15 +59,27 @@ internal sealed class DesktopDragWatcher : IDisposable
 
     IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam)
     {
+        int msg = (int)wParam;
+        if (nCode >= 0 && (msg == WM_LBUTTONDOWN || msg == 0x0204 /* right */ || msg == 0x0207 /* middle */))
+        {
+            var at = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam).pt;
+            var top = GetAncestor(WindowFromPoint(at), 2 /* GA_ROOT */);
+            _dispatcher.BeginInvoke(() => Pressed?.Invoke(top));
+        }
         if (nCode >= 0 && Enabled)
         {
-            int msg = (int)wParam;
             if (msg == WM_LBUTTONDOWN)
             {
                 var info = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
                 var hwnd = WindowFromPoint(info.pt);
                 _tracking = IsDesktopList(hwnd);
-                if (_tracking) { _start = info.pt; _list = hwnd; }
+                if (_tracking)
+                {
+                    _start = info.pt;
+                    _list = hwnd;
+                    _startedOnIcon = false;
+                    _dispatcher.BeginInvoke(() => _ = CheckStartAsync(hwnd));
+                }
             }
             else if (msg == WM_LBUTTONUP && _tracking)
             {
@@ -74,11 +91,20 @@ internal sealed class DesktopDragWatcher : IDisposable
                     Right = Math.Max(_start.X, end.X), Bottom = Math.Max(_start.Y, end.Y),
                 };
                 var list = _list;
+                // released over a haven or another window: something was dragged there
+                if (WindowFromPoint(end) != list) return CallNextHookEx(_hook, nCode, wParam, lParam);
                 // Never do real work inside a low-level hook: hand it to the UI thread.
                 _dispatcher.BeginInvoke(() => _ = EvaluateAsync(rect, list));
             }
         }
         return CallNextHookEx(_hook, nCode, wParam, lParam);
+    }
+
+    /// <summary>Pressing on an icon selects it at once, pressing on empty desktop deselects everything.</summary>
+    async Task CheckStartAsync(IntPtr list)
+    {
+        await Task.Delay(30);
+        if (SendMessage(list, LVM_GETSELECTEDCOUNT, IntPtr.Zero, IntPtr.Zero) != IntPtr.Zero) _startedOnIcon = true;
     }
 
     async Task EvaluateAsync(RECT r, IntPtr list)
@@ -87,6 +113,7 @@ internal sealed class DesktopDragWatcher : IDisposable
         {
             double scale = DesktopLayer.ScaleAt(new POINT { X = r.Left, Y = r.Top }, out _);
             if (r.Right - r.Left < MinSizeDip * scale || r.Bottom - r.Top < MinSizeDip * scale) return;
+            if (_startedOnIcon) return;
             await Task.Delay(80); // let the desktop finish its own rubber-band selection
             // A drag that started on an icon, or a rubber band over icons, leaves icons selected.
             if (SendMessage(list, LVM_GETSELECTEDCOUNT, IntPtr.Zero, IntPtr.Zero) != IntPtr.Zero) return;

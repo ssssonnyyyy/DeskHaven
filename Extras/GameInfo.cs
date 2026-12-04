@@ -59,8 +59,39 @@ internal static class GameInfo
         return own;
     }
 
+    static string CoverDir => Path.Combine(LayoutStore.Dir, "covers");
+
+    static string CoverName(string path) => Convert.ToHexString(
+        System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(path.ToLowerInvariant())));
+
+    public static string? OwnCover(string path) => Directory.Exists(CoverDir)
+        ? Directory.EnumerateFiles(CoverDir, CoverName(path) + ".*").FirstOrDefault() : null;
+
+    /// <summary>Copies the picture into DeskHaven's data, or removes it when <paramref name="picture"/> is null.</summary>
+    public static void SetOwnCover(string path, string? picture)
+    {
+        try
+        {
+            if (OwnCover(path) is string old) File.Delete(old); // our own copy only
+            if (picture == null) return;
+            Load(picture, 32); // fails here for files that are no picture
+            Directory.CreateDirectory(CoverDir);
+            File.Copy(picture, Path.Combine(CoverDir, CoverName(path) + Path.GetExtension(picture).ToLowerInvariant()), true);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex);
+            System.Windows.MessageBox.Show(ex.Message, "DeskHaven");
+        }
+    }
+
     public static ImageSource? Cover(string path, int widthPx)
     {
+        try
+        {
+            if (OwnCover(path) is string own) return Load(own, widthPx);
+        }
+        catch (Exception ex) { Log.Error(ex); }
         if (AppId(path) is not int id || Steam.Length == 0) return null;
         var key = id + "/" + widthPx;
         if (Covers.TryGetValue(key, out var cached)) return cached;

@@ -42,6 +42,8 @@ Sharp, Rounded, Crystal and Candy, each with its own color and opacity. The titl
 
 ![The four styles](images-en/designs.png)
 
+**Try it out:** right-click a haven → “Adjust look…”. Every click on style, color or opacity shows on the haven at once.
+
 ## Settings
 
 These are the defaults for all havens. Whatever you set on a single haven takes priority. The language can be switched here.
@@ -57,7 +59,7 @@ These are the defaults for all havens. Whatever you set on a single haven takes 
 Right-click a haven:
 
 - **Sort by → Last played**: what you started last is on top. For Steam shortcuts Steam's own record counts as well.
-- **Show game covers**: large covers instead of icons. The pictures come from Steam's cache on your PC; without a cover the icon stays.
+- **Show game covers**: large covers instead of icons. The pictures come from Steam's cache on your PC; without a cover the icon stays. Right-click a game → “Choose your own cover…” to set a picture yourself, for example for games that are not from Steam.
 
 ## Color matching the wallpaper
 
@@ -98,7 +100,7 @@ Menu → “More widgets”.
 ![Inbox, clock, system values, note and a games haven with covers](images-en/new.png)
 
 - **Inbox**: lists what arrived in Downloads and on the desktop in the last 7 days and suggests a haven. Nothing moves without a click, and the last move can be undone. “✕” hides an entry.
-- **Clock**: time and date.
+- **Clock**: time and date. Right-click for seconds, a world clock with more cities and “Convert a time” (e.g. 14:00 in Los Angeles = when for you). Drag the window larger for more rows.
 - **Note**: just type, it is saved.
 - **System**: processor and memory load, free space on the system drive. Temperatures are not shown.
 

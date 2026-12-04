@@ -220,7 +220,7 @@ internal sealed class MediaView : Grid, IDisposable
         _source.Text = "";
         SetCover(null);
         _playing = false;
-        _playIcon.Data = Geometry.Parse(IconPlay);
+        SetPlayIcon(false);
         _prev.IsEnabled = _play.IsEnabled = _next.IsEnabled = false;
         UpdateProgress();
         UpdateTimer();
@@ -283,7 +283,7 @@ internal sealed class MediaView : Grid, IDisposable
         {
             var info = _session.GetPlaybackInfo();
             _playing = info.PlaybackStatus == Status.Playing;
-            _playIcon.Data = Geometry.Parse(_playing ? IconPause : IconPlay);
+            SetPlayIcon(_playing);
             _play.IsEnabled = true;
             _prev.IsEnabled = info.Controls.IsPreviousEnabled;
             _next.IsEnabled = info.Controls.IsNextEnabled;
@@ -343,6 +343,13 @@ internal sealed class MediaView : Grid, IDisposable
     }
 
     // ---------------------------------------------------------------- helpers
+
+    void SetPlayIcon(bool playing)
+    {
+        _playIcon.Data = Geometry.Parse(playing ? IconPause : IconPlay);
+        // optical centre of a triangle is left of the middle of its box
+        _playIcon.Margin = new Thickness(playing ? 0 : 3, 0, 0, 0);
+    }
 
     Button MakeButton(Path icon, double size, string style, Func<Session, Task> action)
     {

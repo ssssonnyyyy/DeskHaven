@@ -64,7 +64,23 @@ public sealed class FenceManager
         StartRootWatcher();
         _dragWatcher = new DesktopDragWatcher(Dispatcher.CurrentDispatcher) { Enabled = Settings.DrawToCreate };
         _dragWatcher.Drawn += r => CreateFence(null, null, r);
+        _dragWatcher.Pressed += ClearSelections;
         SaveSoon();
+    }
+
+    /// <summary>
+    /// Havens sit on the desktop and often never lose focus, so the selection is cleared by watching clicks.
+    /// Our own menus and dialogs keep it, they act on the selected files.
+    /// </summary>
+    void ClearSelections(IntPtr clicked)
+    {
+        if (_windows.All(w => w.Hwnd != clicked))
+        {
+            DesktopDragWatcher.GetWindowThreadProcessId(clicked, out var process);
+            if (process == (uint)Environment.ProcessId) return;
+        }
+        foreach (var w in _windows)
+            if (w.Hwnd != clicked) w.ClearSelection();
     }
 
     FenceWindow Open(FenceConfig config)
