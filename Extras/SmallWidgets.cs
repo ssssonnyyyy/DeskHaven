@@ -51,9 +51,21 @@ internal sealed class NoteView : Grid, IDisposable
     public void Dispose() { }
 }
 
-/// <summary>Processor, memory and system drive; read with plain Windows calls, no driver, no admin rights.</summary>
-internal sealed class SystemView : StackPanel, IDisposable
+/// <summary>
+/// A system overview put together from single blocks. Everything is read without driver and admin rights;
+/// the processor temperature comes from HWiNFO if the user shares it there.
+/// </summary>
+internal sealed class SystemView : ScrollViewer, IDisposable
 {
+    public static readonly (string Id, string Name)[] Blocks =
+    {
+        ("cpu", "Prozessor"), ("ram", "Arbeitsspeicher"), ("gpu", "Grafikkarte"), ("gputemp", "GPU-Temperatur"),
+        ("cputemp", "CPU-Temperatur (HWiNFO)"), ("net", "Netzwerk"), ("uptime", "Laufzeit"),
+    };
+
+    public static readonly (string Id, string Name)[] Bars =
+        { ("", "Wie das Design"), ("Thick", "Breit"), ("Segments", "Segmente"), ("Line", "Feine Linie"), ("Ring", "Ringe") };
+
     [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
 
     [StructLayout(LayoutKind.Sequential)]
@@ -65,85 +77,219 @@ internal sealed class SystemView : StackPanel, IDisposable
 
     [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref MemoryStatus status);
 
-    readonly Meter _cpu, _ram, _disk;
+    const double GB = 1024.0 * 1024 * 1024;
+
+    readonly FenceConfig _config;
+    readonly List<(string Id, Meter Meter)> _meters = new();
     readonly DispatcherTimer _timer;
     long _idle, _total;
 
-    sealed class Meter
+    public static List<string> Drives() =>
+        DriveInfo.GetDrives().Where(d => d.DriveType is DriveType.Fixed or DriveType.Removable && d.IsReady)
+            .Select(d => d.Name.TrimEnd('\\')).ToList();
+
+    public SystemView(FenceConfig config)
     {
-        readonly TextBlock _value = WidgetUi.Text(12, 0.8);
-        readonly ColumnDefinition _used = new(), _free = new();
-
-        public Meter(Panel parent, string name)
-        {
-            var head = new DockPanel { Margin = new Thickness(0, 6, 0, 3) };
-            DockPanel.SetDock(_value, Dock.Right);
-            head.Children.Add(_value);
-            var label = WidgetUi.Text(12, 1, FontWeights.SemiBold);
-            label.Text = name;
-            head.Children.Add(label);
-
-            var rail = new Border();
-            rail.SetResourceReference(FrameworkElement.HeightProperty, "ProgressHeight");
-            rail.SetResourceReference(Border.CornerRadiusProperty, "BarCorner");
-            rail.SetResourceReference(Border.BackgroundProperty, "HoverBrush");
-            var fill = new Border();
-            fill.SetResourceReference(Border.CornerRadiusProperty, "BarCorner");
-            fill.SetResourceReference(Border.BackgroundProperty, "ProgressFill");
-            var split = new Grid();
-            split.ColumnDefinitions.Add(_used);
-            split.ColumnDefinitions.Add(_free);
-            split.Children.Add(fill);
-            var bar = new Grid();
-            bar.Children.Add(rail);
-            bar.Children.Add(split);
-            parent.Children.Add(head);
-            parent.Children.Add(bar);
-            Set(0, "");
-        }
-
-        public void Set(double percent, string text)
-        {
-            percent = Math.Clamp(percent, 0, 100);
-            _used.Width = new GridLength(percent, GridUnitType.Star);
-            _free.Width = new GridLength(100 - percent, GridUnitType.Star);
-            _value.Text = text;
-        }
+        _config = config;
+        Focusable = false;
+        VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
+        SetResourceReference(TemplateProperty, "HavenScrollViewer");
+        _timer = WidgetUi.Ticker(this, TimeSpan.FromSeconds(2), Update);
+        Build();
     }
 
-    public SystemView()
+    public void Build()
     {
-        Margin = new Thickness(12, 0, 12, 10);
-        _cpu = new Meter(this, L.T("Prozessor"));
-        _ram = new Meter(this, L.T("Arbeitsspeicher"));
-        _disk = new Meter(this, L.T("Systemlaufwerk"));
-        _timer = WidgetUi.Ticker(this, TimeSpan.FromSeconds(2), Update);
+        _meters.Clear();
+        bool ring = _config.BarStyle == "Ring";
+        Panel panel = ring ? new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center } : new StackPanel();
+        panel.Margin = new Thickness(12, 0, 14, 10);
+        foreach (var id in _config.SystemBlocks)
+        {
+            var name = id.StartsWith("drive:") ? L.F("Laufwerk {0}", id[6..]) : L.T(Blocks.FirstOrDefault(b => b.Id == id).Name ?? id);
+            if (id == "cputemp") name = L.T("CPU-Temperatur");
+            bool bar = id is not ("net" or "uptime");
+            _meters.Add((id, new Meter(panel, name, _config.BarStyle, bar)));
+        }
+        Content = panel;
+        Update();
     }
 
     void Update()
     {
-        if (GetSystemTimes(out long idle, out long kernel, out long user))
+        if (!IsVisible) return;
+        foreach (var (id, meter) in _meters)
         {
-            long total = kernel + user, dTotal = total - _total, dIdle = idle - _idle;
-            if (_total != 0 && dTotal > 0)
-            {
-                double p = 100.0 * (dTotal - dIdle) / dTotal;
-                _cpu.Set(p, $"{p:0} %");
-            }
-            _total = total;
-            _idle = idle;
+            try { Fill(id, meter); }
+            catch (Exception ex) { Log.Error(ex); }
         }
-        var m = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };
-        const double GB = 1024.0 * 1024 * 1024;
-        if (GlobalMemoryStatusEx(ref m))
-            _ram.Set(m.Load, $"{(m.TotalPhys - m.AvailPhys) / GB:0.0} / {m.TotalPhys / GB:0} GB");
-        try
-        {
-            var d = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory)!);
-            _disk.Set(100.0 * (d.TotalSize - d.AvailableFreeSpace) / d.TotalSize, L.F("{0} GB frei", (d.AvailableFreeSpace / GB).ToString("0")));
-        }
-        catch (Exception ex) { Log.Error(ex); }
     }
 
+    void Fill(string id, Meter meter)
+    {
+        switch (id)
+        {
+            case "cpu":
+                if (GetSystemTimes(out long idle, out long kernel, out long user))
+                {
+                    long total = kernel + user, dTotal = total - _total, dIdle = idle - _idle;
+                    if (_total != 0 && dTotal > 0) meter.Set(100.0 * (dTotal - dIdle) / dTotal, $"{100.0 * (dTotal - dIdle) / dTotal:0} %");
+                    else if (_total == 0) meter.Set(0, "…");
+                    _total = total;
+                    _idle = idle;
+                }
+                break;
+            case "ram":
+                var m = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };
+                if (GlobalMemoryStatusEx(ref m))
+                    meter.Set(m.Load, $"{(m.TotalPhys - m.AvailPhys) / GB:0.0} / {m.TotalPhys / GB:0} GB");
+                break;
+            case "gpu":
+                if (SystemStats.GpuLoad() is { } load) meter.Set(load, $"{load:0} %");
+                else meter.Set(0, "–");
+                break;
+            case "gputemp":
+                Temperature(meter, SystemStats.GpuTemperature(), "");
+                break;
+            case "cputemp":
+                Temperature(meter, SystemStats.CpuTemperature(), L.T("Dafür wird HWiNFO benötigt: im Sensorfenster die CPU-Temperatur für „Gadget“ freigeben. Rechtsklick → HWiNFO laden."));
+                break;
+            case "net":
+                var (name, down, up) = SystemStats.Network();
+                meter.Set(0, name.Length == 0 ? L.T("nicht verbunden") : $"{name}  ↓ {Rate(down)}  ↑ {Rate(up)}");
+                break;
+            case "uptime":
+                var t = TimeSpan.FromMilliseconds(Environment.TickCount64);
+                meter.Set(0, (t.Days > 0 ? L.F("{0} T ", t.Days) : "") + $"{t.Hours}:{t.Minutes:00} h");
+                break;
+            default:
+                var d = new DriveInfo(id[6..]);
+                if (d.IsReady) meter.Set(100.0 * (d.TotalSize - d.AvailableFreeSpace) / d.TotalSize, L.F("{0} GB frei", (d.AvailableFreeSpace / GB).ToString("0")));
+                else meter.Set(0, "–");
+                break;
+        }
+    }
+
+    static void Temperature(Meter meter, double? celsius, string hint)
+    {
+        meter.Set(celsius ?? 0, celsius is { } c ? $"{c:0} °C" : "–");
+        meter.Hint(celsius == null ? hint : "");
+    }
+
+    static string Rate(double bytes) => bytes >= 1024 * 1024 ? $"{bytes / 1024 / 1024:0.0} MB/s" : $"{bytes / 1024:0} KB/s";
+
     public void Dispose() => _timer.Stop();
+}
+
+/// <summary>One labelled value with a bar or ring in the chosen style.</summary>
+internal sealed class Meter
+{
+    readonly TextBlock _value;
+    readonly TextBlock _hint = WidgetUi.Text(11, 0.65);
+    readonly ColumnDefinition _used = new(), _free = new();
+    readonly List<Border> _segments = new();
+    readonly System.Windows.Shapes.Path? _arc;
+
+    public Meter(Panel parent, string name, string style, bool bar)
+    {
+        var box = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
+        _hint.TextWrapping = TextWrapping.Wrap;
+        _hint.Visibility = Visibility.Collapsed;
+        var label = WidgetUi.Text(12, 1, FontWeights.SemiBold);
+        label.Text = name;
+
+        if (style == "Ring" && bar)
+        {
+            box.Width = 96;
+            _value = WidgetUi.Text(11, 1, FontWeights.SemiBold);
+            _value.HorizontalAlignment = HorizontalAlignment.Center;
+            _value.VerticalAlignment = VerticalAlignment.Center;
+            _value.TextWrapping = TextWrapping.Wrap;
+            _value.TextAlignment = TextAlignment.Center;
+            _value.MaxWidth = 50;
+            var ring = new Grid { Width = 70, Height = 70, HorizontalAlignment = HorizontalAlignment.Center };
+            var rail = new System.Windows.Shapes.Ellipse { StrokeThickness = 6 };
+            rail.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "HoverBrush");
+            _arc = new System.Windows.Shapes.Path { StrokeThickness = 6, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
+            _arc.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "ProgressFill");
+            ring.Children.Add(rail);
+            ring.Children.Add(_arc);
+            ring.Children.Add(_value);
+            label.HorizontalAlignment = HorizontalAlignment.Center;
+            label.FontSize = 11;
+            box.Children.Add(ring);
+            box.Children.Add(label);
+        }
+        else
+        {
+            _value = WidgetUi.Text(12, 0.8);
+            var head = new DockPanel { Margin = new Thickness(0, 0, 0, 3) };
+            DockPanel.SetDock(_value, Dock.Right);
+            head.Children.Add(_value);
+            head.Children.Add(label);
+            box.Children.Add(head);
+            if (bar) box.Children.Add(Bar(style));
+        }
+        box.Children.Add(_hint);
+        parent.Children.Add(box);
+    }
+
+    FrameworkElement Bar(string style)
+    {
+        if (style == "Segments")
+        {
+            var row = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Height = 8 };
+            for (int i = 0; i < 20; i++)
+            {
+                var s = new Border { Margin = new Thickness(0, 0, 2, 0), CornerRadius = new CornerRadius(1) };
+                _segments.Add(s);
+                row.Children.Add(s);
+            }
+            return row;
+        }
+        Border Part(string brush)
+        {
+            var b = new Border();
+            b.SetResourceReference(Border.CornerRadiusProperty, "BarCorner");
+            b.SetResourceReference(Border.BackgroundProperty, brush);
+            return b;
+        }
+        var rail = Part("HoverBrush");
+        if (style == "Thick") rail.Height = 12;
+        else if (style == "Line") rail.Height = 2;
+        else rail.SetResourceReference(FrameworkElement.HeightProperty, "ProgressHeight");
+        var split = new Grid();
+        split.ColumnDefinitions.Add(_used);
+        split.ColumnDefinitions.Add(_free);
+        split.Children.Add(Part("ProgressFill"));
+        var grid = new Grid();
+        grid.Children.Add(rail);
+        grid.Children.Add(split);
+        return grid;
+    }
+
+    public void Set(double percent, string text)
+    {
+        percent = Math.Clamp(percent, 0, 100);
+        _value.Text = text;
+        _used.Width = new GridLength(percent, GridUnitType.Star);
+        _free.Width = new GridLength(100 - percent, GridUnitType.Star);
+        for (int i = 0; i < _segments.Count; i++)
+            _segments[i].SetResourceReference(Border.BackgroundProperty, i < Math.Round(percent / 5) ? "ProgressFill" : "HoverBrush");
+        if (_arc != null)
+        {
+            double angle = Math.Min(percent, 99.9) / 100 * 2 * Math.PI;
+            var figure = new PathFigure { StartPoint = new Point(35, 3) };
+            figure.Segments.Add(new ArcSegment(new Point(35 + 32 * Math.Sin(angle), 35 - 32 * Math.Cos(angle)), new Size(32, 32), 0,
+                angle > Math.PI, SweepDirection.Clockwise, true));
+            _arc.Data = percent < 0.5 ? null : new PathGeometry(new[] { figure });
+        }
+    }
+
+    public void Hint(string text)
+    {
+        _hint.Text = text;
+        _hint.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
 }

@@ -26,7 +26,7 @@ public partial class FenceWindow : Window
               CmdNewFence = 0x8005, CmdRemoveFence = 0x8006, CmdLock = 0x8007, CmdCollapse = 0x8008,
               CmdDetachTab = 0x8009, CmdSettings = 0x800A, CmdLabels = 0x800B, CmdCustomColor = 0x800C,
               CmdColorDefault = 0x800D, CmdStyleDefault = 0x800E, CmdOpacityDefault = 0x800F, CmdIconDefault = 0x8010,
-              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C, CmdPickCover = 0x801D, CmdClearCover = 0x801E, CmdLookPanel = 0x801F, CmdSeconds = 0x8020, CmdConverter = 0x8021, CmdZoneBase = 0x8600, CmdAddTab = 0x8030, CmdRemoveTab = 0x8031, CmdAlignLeft = 0x8032, CmdAlignCenter = 0x8033, CmdAlignRight = 0x8034, CmdTitleAlways = 0x8035, CmdTitleHover = 0x8036, CmdTitleNone = 0x8037, CmdNewCountdown = 0x8038, CmdEditCountdown = 0x8039, CmdNoDate = 0x803A, Cmd12h = 0x803B, CmdClockLayout = 0x8700, CmdClockWeight = 0x8710, CmdClockFont = 0x8720, CmdClockAccent = 0x8730,
+              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C, CmdPickCover = 0x801D, CmdClearCover = 0x801E, CmdLookPanel = 0x801F, CmdSeconds = 0x8020, CmdConverter = 0x8021, CmdZoneBase = 0x8600, CmdAddTab = 0x8030, CmdRemoveTab = 0x8031, CmdAlignLeft = 0x8032, CmdAlignCenter = 0x8033, CmdAlignRight = 0x8034, CmdTitleAlways = 0x8035, CmdTitleHover = 0x8036, CmdTitleNone = 0x8037, CmdNewCountdown = 0x8038, CmdGetHwInfo = 0x803C, CmdBlockBase = 0x8750, CmdBarBase = 0x87A0, CmdEditCountdown = 0x8039, CmdNoDate = 0x803A, Cmd12h = 0x803B, CmdClockLayout = 0x8700, CmdClockWeight = 0x8710, CmdClockFont = 0x8720, CmdClockAccent = 0x8730,
               CmdOpacityBase = 0x8100, CmdStyleBase = 0x8200, CmdColorBase = 0x8300, CmdIconBase = 0x8400,
               CmdSortBase = 0x8500;
 
@@ -123,7 +123,7 @@ public partial class FenceWindow : Window
             "Clock" => new ClockView(config),
             "Countdown" => new CountdownView(config, manager.SaveSoon),
             "Note" => new NoteView(config, manager.SaveSoon),
-            "System" => new SystemView(),
+            "System" => new SystemView(WithDefaultBlocks(config)),
             _ => null,
         };
         WidgetHost.Content = widget;
@@ -141,6 +141,14 @@ public partial class FenceWindow : Window
     }
 
     public void AllowClose() => _allowClose = true;
+
+    /// <summary>A new system widget, and one from an older version, starts with the three classic values.</summary>
+    static FenceConfig WithDefaultBlocks(FenceConfig config)
+    {
+        if (config.SystemBlocks.Count == 0)
+            config.SystemBlocks.AddRange(new[] { "cpu", "ram", "drive:" + Path.GetPathRoot(Environment.SystemDirectory)!.TrimEnd('\\') });
+        return config;
+    }
 
     internal RECT GetRect()
     {
@@ -911,7 +919,14 @@ public partial class FenceWindow : Window
         foreach (var it in entries)
         {
             var item = it;
-            Dispatcher.BeginInvoke(DispatcherPriority.Background, () => item.Cover = GameInfo.Cover(item.Path, px));
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, async () =>
+            {
+                var cover = GameInfo.Cover(item.Path, px) ?? AutoCover.Stored(item.Path, px);
+                if (cover != null) { item.Cover = cover; return; }
+                if (item.IsDirectory) return;
+                item.Cover = AutoCover.Paint(item.Path, item.DisplayName, px);
+                if (await AutoCover.FetchAsync(item.Path)) item.Cover = AutoCover.Stored(item.Path, px);
+            });
         }
     }
 
@@ -1233,6 +1248,29 @@ public partial class FenceWindow : Window
                 new(CmdConverter, L.T("Zeit umrechnen"), Config.ClockConverter),
                 MenuEntry.Separator,
             });
+        List<string> blockIds = new();
+        if (Config.Widget == "System")
+        {
+            var blocks = new List<MenuEntry>();
+            foreach (var (key, name) in SystemView.Blocks)
+            {
+                blocks.Add(new(CmdBlockBase + blockIds.Count, L.T(name), Config.SystemBlocks.Contains(key)));
+                blockIds.Add(key);
+            }
+            blocks.Add(MenuEntry.Separator);
+            foreach (var drive in SystemView.Drives().Concat(Config.SystemBlocks.Where(b => b.StartsWith("drive:")).Select(b => b[6..])).Distinct())
+            {
+                blocks.Add(new(CmdBlockBase + blockIds.Count, L.F("Laufwerk {0}", drive), Config.SystemBlocks.Contains("drive:" + drive)));
+                blockIds.Add("drive:" + drive);
+            }
+            custom.InsertRange(0, new MenuEntry[]
+            {
+                new(0, L.T("Werte anzeigen"), Sub: blocks),
+                new(0, L.T("Balken-Design"), Sub: Choices(SystemView.Bars, CmdBarBase, Config.BarStyle)),
+                new(CmdGetHwInfo, L.T("HWiNFO laden (für CPU-Temperatur)…")),
+                MenuEntry.Separator,
+            });
+        }
         if (Config.Widget == "Countdown")
             custom.InsertRange(0, new MenuEntry[] { new(CmdEditCountdown, L.T("Release ändern…")), MenuEntry.Separator });
         if (!Config.IsWidget) custom.Add(new(CmdAddTab, L.T("Neuer Tab")));
@@ -1354,6 +1392,20 @@ public partial class FenceWindow : Window
             case Cmd12h: Config.Clock12h = !Config.Clock12h; ClockChanged(); break;
             case CmdEditCountdown: (WidgetHost.Content as CountdownView)?.Edit(); break;
             case CmdNewCountdown: _manager.CreateWidget("Countdown"); break;
+            case int v when v >= CmdBlockBase && v < CmdBlockBase + blockIds.Count:
+                var block = blockIds[v - CmdBlockBase];
+                if (!Config.SystemBlocks.Remove(block)) Config.SystemBlocks.Add(block);
+                (WidgetHost.Content as SystemView)?.Build();
+                _manager.SaveSoon();
+                break;
+            case int v when v >= CmdBarBase && v < CmdBarBase + SystemView.Bars.Length:
+                Config.BarStyle = SystemView.Bars[v - CmdBarBase].Id;
+                (WidgetHost.Content as SystemView)?.Build();
+                _manager.SaveSoon();
+                break;
+            case CmdGetHwInfo:
+                Process.Start(new ProcessStartInfo("https://www.hwinfo.com/download/") { UseShellExecute = true });
+                break;
             case CmdTitleAlways: Config.TitleMode = ""; LookChanged(); break;
             case CmdTitleHover: Config.TitleMode = "Hover"; LookChanged(); break;
             case CmdTitleNone: Config.TitleMode = "Hidden"; LookChanged(); break;

@@ -55,6 +55,9 @@ public sealed class FenceConfig
     public bool ClockSeconds { get; set; }
     public List<string> ClockZones { get; set; } = new();
     public bool ClockConverter { get; set; }
+    /// <summary>Blocks of the system widget, in order; drives are "drive:C:".</summary>
+    public List<string> SystemBlocks { get; set; } = new();
+    public string BarStyle { get; set; } = "";
     /// <summary>Clock face: "" classic, "Stacked", "Analog"; weight, font family and accent color.</summary>
     public string ClockLayout { get; set; } = "";
     public string ClockWeight { get; set; } = "";
