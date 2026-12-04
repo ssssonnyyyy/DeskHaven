@@ -118,6 +118,9 @@ Menü → „Weitere Widgets“.
 - **Aussehen anpassen**: Scrollleisten-Design mit eigener Farbe, Player-Designs, Balken-Designs.
 - **Spiele-Cover** ohne Steam: Epic-Bild (wird einmalig von Epic geladen), sonst ein aus dem Programmsymbol erzeugtes Cover. Ein eigenes Bild hat Vorrang.
 - **Kombi-Haven**: mehrere Widgets und Ordner in einem Fenster, nebeneinander oder untereinander, Trennlinien verschiebbar.
+- **FPS** (System-Widget): Rechtsklick → „FPS einrichten“. DeskHaven lädt nach deiner Zustimmung PresentMon von Intel und trägt dein Konto einmalig (mit Adminrechten) in die Gruppe „Leistungsprotokollbenutzer“ ein; danach ab- und wieder anmelden. Nichts wird in Spiele eingeschleust.
+- **Cover anderer Launcher**: Rechtsklick → „Fehlende Cover online suchen (Steam)“. Standardmäßig aus; dabei wird nur der Spielname an Steam geschickt.
+- **Bereiche im Kombi-Haven**: Rechtsklick auf einen Bereich zeigt dessen eigene Einstellungen.
 - **Unter-Havens**: Ordner im Haven öffnen sich an Ort und Stelle; die Rücktaste oder der Knopf unten links führt zurück.
 
 ## Deinstallieren

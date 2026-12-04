@@ -118,6 +118,9 @@ Menu → “More widgets”.
 - **Customize look**: scroll bar designs with their own color, player designs, bar designs.
 - **Game covers** outside Steam: Epic's picture (downloaded once from Epic), otherwise one painted from the program icon. Your own picture wins.
 - **Combo haven**: several widgets and folders in one window, side by side or stacked, with draggable dividers.
+- **FPS** (system widget): right-click → “Set up FPS”. After you agree, DeskHaven downloads Intel's PresentMon and adds your account to the group “Performance Log Users” once (admin rights); then sign out and back in. Nothing is injected into games.
+- **Covers for other launchers**: right-click → “Search missing covers online (Steam)”. Off by default; only the game name is sent to Steam.
+- **Sections of a combo haven**: right-click a section for its own settings.
 - **Sub-havens**: folders open in place; Backspace or the button at the bottom left goes back.
 
 ## Uninstall
