@@ -46,7 +46,7 @@ internal static class SystemStats
             if (PdhOpenQuery(IntPtr.Zero, IntPtr.Zero, out s_query) != 0) return null;
             if (PdhAddEnglishCounter(s_query, @"\GPU Engine(*)\Utilization Percentage", IntPtr.Zero, out s_counter) != 0) return null;
             PdhCollectQueryData(s_query);
-            return 0; // the first value needs two samples
+            return null; // the first value needs two samples: "–" for a moment instead of a wrong 0 %
         }
         if (PdhCollectQueryData(s_query) != 0) return null;
         uint size = 0;
@@ -112,7 +112,7 @@ internal static class SystemStats
                 if (!value.Contains('°') || !(label + " " + key.GetValue("Sensor" + i)).Contains(part, StringComparison.OrdinalIgnoreCase)) continue;
                 var raw = key.GetValue("ValueRaw" + i) as string ?? "";
                 if (double.TryParse(raw.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v))
-                    return v;
+                    return value.Contains("°F") ? (v - 32) * 5 / 9 : v; // HWiNFO may be set to Fahrenheit
             }
         }
         catch (Exception ex) { Log.Error(ex); }

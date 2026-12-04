@@ -41,18 +41,59 @@ internal static class AutoCover
             var parts = Uri.UnescapeDataString(m.Groups[1].Value).Split(':');
             if (parts.Length == 3) return Regex.IsMatch(parts[1], "^[0-9a-zA-Z]+$") ? parts[1] : null;
             // older shortcuts only name the app: the installed manifests know its item
-            var manifests = Path.Combine(EpicData, "Manifests");
-            if (!Directory.Exists(manifests)) return null;
-            foreach (var file in Directory.EnumerateFiles(manifests, "*.item"))
-            {
-                using var doc = JsonDocument.Parse(File.ReadAllText(file));
-                var root = doc.RootElement;
-                if (root.TryGetProperty("AppName", out var app) && app.GetString() == parts[0] &&
-                    root.TryGetProperty("CatalogItemId", out var id)) return id.GetString();
-            }
+            return Installed().GetValueOrDefault(parts[0]);
         }
         catch (Exception ex) { Log.Error(ex); }
         return null;
+    }
+
+    static (DateTime Stamp, Dictionary<string, string> Items) s_installed = (DateTime.MinValue, new());
+
+    /// <summary>App name → catalog item of the installed Epic games, read again only when the manifests change.</summary>
+    static Dictionary<string, string> Installed()
+    {
+        var manifests = Path.Combine(EpicData, "Manifests");
+        if (!Directory.Exists(manifests)) return s_installed.Items;
+        var stamp = Directory.GetLastWriteTimeUtc(manifests);
+        if (stamp == s_installed.Stamp) return s_installed.Items;
+        var items = new Dictionary<string, string>();
+        foreach (var file in Directory.EnumerateFiles(manifests, "*.item"))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                var root = doc.RootElement;
+                if (root.TryGetProperty("AppName", out var app) && root.TryGetProperty("CatalogItemId", out var id) &&
+                    app.GetString() is { } a && id.GetString() is { } i) items[a] = i;
+            }
+            catch (Exception ex) { Log.Error(ex); }
+        }
+        s_installed = (stamp, items);
+        return items;
+    }
+
+    static (DateTime Stamp, string Json) s_catalog = (DateTime.MinValue, "");
+
+    /// <summary>The launcher's catalog (about 1 MB, base64), decoded once per version of the file.</summary>
+    static async Task<string?> CatalogJson()
+    {
+        var file = Path.Combine(EpicData, "Catalog", "catcache.bin");
+        if (!File.Exists(file)) return null;
+        var stamp = File.GetLastWriteTimeUtc(file);
+        if (stamp != s_catalog.Stamp)
+            s_catalog = (stamp, Encoding.UTF8.GetString(Convert.FromBase64String(await File.ReadAllTextAsync(file))));
+        return s_catalog.Json;
+    }
+
+    /// <summary>Only bytes that really are a picture are kept; an error page would otherwise stay as a cover for good.</summary>
+    static bool IsPicture(byte[] bytes)
+    {
+        try
+        {
+            var frame = BitmapDecoder.Create(new MemoryStream(bytes), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
+            return frame.PixelWidth > 0;
+        }
+        catch (Exception) { return false; }
     }
 
     /// <summary>Address of the tall box art in the launcher's catalog cache.</summary>
@@ -81,7 +122,7 @@ internal static class AutoCover
             if (EpicItem(path) is { } item)
             {
                 var file = Path.Combine(CacheDir, item + ".img");
-                if (File.Exists(file)) return GameInfo.Load(file, widthPx);
+                if (File.Exists(file)) return LoadOrDrop(file, widthPx);
             }
         }
         catch (Exception ex) { Log.Error(ex); }
@@ -95,11 +136,10 @@ internal static class AutoCover
         {
             if (EpicItem(path) is not { } item) return false;
             var file = Path.Combine(CacheDir, item + ".img");
-            var catalog = Path.Combine(EpicData, "Catalog", "catcache.bin");
-            if (File.Exists(file) || !File.Exists(catalog)) return false;
-            var json = Encoding.UTF8.GetString(Convert.FromBase64String(await File.ReadAllTextAsync(catalog)));
+            if (File.Exists(file) || !Asked.Add("epic:" + item) || await CatalogJson() is not { } json) return false;
             if (EpicUri(TallImageUrl(json, item)) is not { } uri) return false;
             var bytes = await Http.GetByteArrayAsync(uri);
+            if (!IsPicture(bytes)) return false;
             Directory.CreateDirectory(CacheDir);
             await File.WriteAllBytesAsync(file, bytes);
             return true;
@@ -120,7 +160,7 @@ internal static class AutoCover
 
     public static ImageSource? Found(string name, int widthPx)
     {
-        try { return File.Exists(OnlineFile(name)) ? GameInfo.Load(OnlineFile(name), widthPx) : null; }
+        try { return File.Exists(OnlineFile(name)) ? LoadOrDrop(OnlineFile(name), widthPx) : null; }
         catch (Exception ex) { Log.Error(ex); return null; }
     }
 
@@ -140,6 +180,7 @@ internal static class AutoCover
                 if (Plain(item.GetProperty("name").GetString() ?? "") != plain) continue;
                 var bytes = await Http.GetByteArrayAsync(
                     $"https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/{item.GetProperty("id").GetInt32()}/library_600x900.jpg");
+                if (!IsPicture(bytes)) return false;
                 Directory.CreateDirectory(CacheDir);
                 await File.WriteAllBytesAsync(OnlineFile(name), bytes);
                 return true;
@@ -150,6 +191,18 @@ internal static class AutoCover
         return false;
     }
 
+    /// <summary>A stored cover; one that cannot be read (from an older version) is removed so it is fetched again.</summary>
+    static ImageSource? LoadOrDrop(string file, int widthPx)
+    {
+        try { return GameInfo.Load(file, widthPx); }
+        catch (Exception ex)
+        {
+            Log.Error(ex);
+            try { File.Delete(file); } catch (Exception) { }
+            return null;
+        }
+    }
+
     static Uri? EpicUri(string? url) =>
         url != null && Uri.TryCreate(url, UriKind.Absolute, out var uri) && FromEpic(uri) ? uri : null;
 
@@ -158,6 +211,7 @@ internal static class AutoCover
     {
         var key = path + "|" + widthPx;
         if (Painted.TryGetValue(key, out var done)) return done;
+        if (Painted.Count > 400) Painted.Clear(); // e.g. after many icon sizes; they are quickly painted again
         ImageSource? result = null;
         try
         {

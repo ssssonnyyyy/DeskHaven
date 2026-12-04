@@ -87,7 +87,7 @@ public partial class FenceWindow : Window
 
     FenceTab Tab => Config.Tabs[Math.Clamp(Config.ActiveTab, 0, Config.Tabs.Count - 1)];
     /// <summary>The sub-havens opened on top of the tab's folder.</summary>
-    readonly List<string> _inside = new();
+    List<string> _inside => Config.Inside;
     string Folder => _inside.Count > 0 ? _inside[^1] : Tab.Folder;
     GlobalSettings S => _manager.Settings;
     string EffStyle => Config.Style ?? S.Style;
@@ -223,6 +223,7 @@ public partial class FenceWindow : Window
         Resources["ProgressFill"] = look.ProgressFill;
         Resources["ProgressHeight"] = Config.BarStyle switch { "Thick" => 11.0, "Line" => 2.0, "Segments" => 9.0, _ => look.ProgressHeight };
         Resources["FaderCorner"] = new CornerRadius(look.BarCorner.TopLeft == 0 ? 0 : 6);
+        Resources["PopupBrush"] = Backing(look.Background, EffColor, 0xFF);
         ApplyScrollStyle(look);
         Resources["StudioLook"] = EffStyle == FenceLook.Studio;
         WidgetHost.Effect = look.TextShadow ? Shadow : null;
@@ -334,9 +335,9 @@ public partial class FenceWindow : Window
     }
 
     /// <summary>The haven's own background, nearly opaque so icons below the floating title do not show through.</summary>
-    static Brush Backing(Brush surface, Color fallback)
+    static Brush Backing(Brush surface, Color fallback, byte alpha = 0xE0)
     {
-        static Color Up(Color c) => Color.FromArgb(Math.Max(c.A, (byte)0xE0), c.R, c.G, c.B);
+        Color Up(Color c) => Color.FromArgb(Math.Max(c.A, alpha), c.R, c.G, c.B);
         switch (surface)
         {
             case SolidColorBrush s when s.Color.A > 0:
@@ -928,6 +929,7 @@ public partial class FenceWindow : Window
         }
         if (Config.IsWidget || Config.Tabs.Count == 0) return;
 
+        if (_inside.Count > 0 && (!Config.OpenInside || !FileOps.IsSameOrInside(_inside[0], Tab.Folder))) _inside.Clear(); // from another folder
         while (_inside.Count > 0 && !Directory.Exists(_inside[^1])) _inside.RemoveAt(_inside.Count - 1);
         var folder = Folder;
         BackButton.Visibility = _inside.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -1022,12 +1024,14 @@ public partial class FenceWindow : Window
     {
         _inside.Add(folder);
         ShowFolder();
+        _manager.SaveSoon();
     }
 
     void BackButton_Click(object sender, RoutedEventArgs e)
     {
         if (_inside.Count > 0) _inside.RemoveAt(_inside.Count - 1);
         ShowFolder();
+        _manager.SaveSoon();
     }
 
     void ShowFolder()
@@ -1294,7 +1298,11 @@ public partial class FenceWindow : Window
 
     void SectionChanged()
     {
-        if (WidgetHost.Content is ComboView combo) combo.Build();
+        if (WidgetHost.Content is ComboView combo)
+        {
+            if (_section is { } s) combo.Rebuild(s.Config);
+            else combo.Build();
+        }
         else LookChanged();
         _manager.SaveSoon();
     }
@@ -1448,7 +1456,7 @@ public partial class FenceWindow : Window
             var kinds = ComboView.Kinds.Select((k, i) => new MenuEntry(CmdSectionBase + i, L.T(k.Name))).ToList();
             var own = new List<MenuEntry>
             {
-                new(0, L.T("Bereich hinzufügen"), Sub: kinds),
+                new(0, L.T("Bereich hinzufügen"), Sub: kinds, Enabled: !Config.Locked),
                 new(CmdRemoveSection, L.T("Diesen Bereich entfernen"), Enabled: _section != null && !Config.Locked),
                 new(CmdSideBySide, L.T("Bereiche nebeneinander"), !Config.SectionsStacked),
                 new(CmdStacked, L.T("Bereiche untereinander"), Config.SectionsStacked),
@@ -1744,7 +1752,7 @@ public partial class FenceWindow : Window
     internal void LookChanged()
     {
         ApplyAppearance();
-        (WidgetHost.Content as ComboView)?.Build();
+        (WidgetHost.Content as ComboView)?.Restyle();
         (WidgetHost.Content as MediaView)?.Restyle();
         (TargetView as SystemView)?.Build();
         (WidgetHost.Content as MixerView)?.Rebuild();

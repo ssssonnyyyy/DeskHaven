@@ -124,6 +124,31 @@ internal sealed class ComboView : Grid, IDisposable
         if (height != null) view.Resources["ProgressHeight"] = height.Value;
     }
 
+    /// <summary>Builds one section anew; the others keep running (the player stays connected, the note keeps its cursor).</summary>
+    public void Rebuild(FenceConfig section)
+    {
+        int i = _parts.FindIndex(p => ReferenceEquals(p.Config, section));
+        if (i < 0) { Build(); return; }
+        var (_, host, old) = _parts[i];
+        (old as IDisposable)?.Dispose();
+        var view = Create(section);
+        StyleSection(section, view);
+        ((Border)host).Child = view;
+        _parts[i] = (section, host, view);
+    }
+
+    /// <summary>After a change of design: only what draws itself from the design is redone.</summary>
+    public void Restyle()
+    {
+        foreach (var (_, _, view) in _parts)
+            switch (view)
+            {
+                case MixerView m: m.Rebuild(); break;
+                case SystemView s: s.Build(); break;
+                case MediaView p: p.Restyle(); break;
+            }
+    }
+
     /// <summary>Choose another folder for a folder section.</summary>
     public void ChangeFolder(FenceConfig section)
     {
@@ -132,7 +157,7 @@ internal sealed class ComboView : Grid, IDisposable
         {
             section.Tabs.Clear();
             section.Tabs.Add(new FenceTab { Title = Path.GetFileName(folder), Folder = folder });
-            Build();
+            Rebuild(section);
             _manager.SaveSoon();
         });
     }

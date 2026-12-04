@@ -29,7 +29,7 @@ internal static class Zones
         ("MSK", "Russian Standard Time", "MSK (Moskau)"),
         ("GST", "Arabian Standard Time", "GST (Dubai)"),
         ("IST", "India Standard Time", "IST (Indien)"),
-        ("HKT", "China Standard Time", "CST China / HKT"),
+        ("HKT", "China Standard Time", "HKT / CST (Hongkong, Peking)"),
         ("JST", "Tokyo Standard Time", "JST (Tokio)"),
         ("KST", "Korea Standard Time", "KST (Seoul)"),
         ("AET", "AUS Eastern Standard Time", "AEST / AEDT (Sydney)"),
@@ -61,7 +61,8 @@ internal sealed class ClockView : DockPanel, IDisposable
     readonly FenceConfig _config;
     readonly DispatcherTimer _timer;
     readonly List<(TimeZoneInfo Zone, TextBlock Text)> _rows = new();
-    TextBlock? _hours, _minutes, _seconds, _date;
+    TextBlock? _hours, _minutes, _seconds, _date, _ampm;
+    RotateTransform? _hourTurn, _minuteTurn, _secondTurn;
     Line? _hourHand, _minuteHand, _secondHand;
 
     static CultureInfo Culture => Zones.Culture;
@@ -78,8 +79,9 @@ internal sealed class ClockView : DockPanel, IDisposable
     {
         Children.Clear();
         _rows.Clear();
-        _hours = _minutes = _seconds = _date = null;
+        _hours = _minutes = _seconds = _date = _ampm = null;
         _hourHand = _minuteHand = _secondHand = null;
+        _hourTurn = _minuteTurn = _secondTurn = null;
 
         var below = new StackPanel();
         foreach (var key in _config.ClockZones)
@@ -112,6 +114,8 @@ internal sealed class ClockView : DockPanel, IDisposable
         Update();
     }
 
+    string Time(DateTime t) => _config.Clock12h ? t.ToString("h:mm tt", CultureInfo.InvariantCulture) : t.ToString("t", Culture);
+
     TextBlock Part(double size, bool bold, bool accent)
     {
         var t = WidgetUi.Text(size, 1, bold ? FontWeights.Bold : FontWeights.Light);
@@ -141,6 +145,13 @@ internal sealed class ClockView : DockPanel, IDisposable
             _seconds = Part(stacked ? 22 : 48, false, false);
             _seconds.Opacity = 0.7;
             panel.Children.Add(_seconds);
+        }
+        if (_config.Clock12h)
+        {
+            _ampm = Part(stacked ? 18 : 16, false, false);
+            _ampm.Opacity = 0.7;
+            if (!stacked) { _ampm.VerticalAlignment = VerticalAlignment.Bottom; _ampm.Margin = new Thickness(6, 0, 0, 12); }
+            panel.Children.Add(_ampm);
         }
         return panel;
 
@@ -188,8 +199,8 @@ internal sealed class ClockView : DockPanel, IDisposable
     /// <summary>"The drop is at 14:00 PT, when is that here?" Takes the next such time.</summary>
     FrameworkElement Converter()
     {
-        var input = new TextBox { Text = "14:00", Width = 48, VerticalContentAlignment = VerticalAlignment.Center };
-        var zones = new ComboBox { Margin = new Thickness(4, 0, 0, 0), MinWidth = 70 };
+        var input = WidgetUi.Input("14:00", 64);
+        var zones = WidgetUi.Choice();
         foreach (var z in Zones.All) zones.Items.Add(z.Key);
         zones.SelectedItem = "PT";
         var result = WidgetUi.Text(13, 1, FontWeights.SemiBold);
@@ -206,7 +217,7 @@ internal sealed class ClockView : DockPanel, IDisposable
             if (when < there) when = when.AddDays(1);
             if (zone.IsInvalidTime(when)) return; // skipped hour at the switch to summer time
             var here = TimeZoneInfo.ConvertTime(when, zone, TimeZoneInfo.Local);
-            result.Text = L.F("= {0} bei dir", here.ToString("ddd ", Culture) + here.ToString("t", Culture));
+            result.Text = L.F("= {0} bei dir", here.ToString("ddd ", Culture) + Time(here));
         }
         input.TextChanged += (_, _) => Convert();
         zones.SelectionChanged += (_, _) => Convert();
@@ -229,18 +240,26 @@ internal sealed class ClockView : DockPanel, IDisposable
             _hours.Text = _config.Clock12h ? now.ToString("%h", Culture) : now.ToString("HH", Culture);
             _minutes!.Text = now.ToString("mm", Culture);
             if (_seconds != null) _seconds.Text = now.ToString("ss", Culture);
+            if (_ampm != null) _ampm.Text = now.ToString("tt", CultureInfo.InvariantCulture);
         }
         if (_hourHand != null)
         {
-            _hourHand.RenderTransform = new RotateTransform((now.Hour % 12 + now.Minute / 60.0) * 30, 50, 50);
-            _minuteHand!.RenderTransform = new RotateTransform((now.Minute + now.Second / 60.0) * 6, 50, 50);
-            if (_secondHand != null) _secondHand.RenderTransform = new RotateTransform(now.Second * 6, 50, 50);
+            // the same transforms every second, only their angle moves
+            _hourHand.RenderTransform = _hourTurn ??= new RotateTransform(0, 50, 50);
+            _minuteHand!.RenderTransform = _minuteTurn ??= new RotateTransform(0, 50, 50);
+            _hourTurn.Angle = (now.Hour % 12 + now.Minute / 60.0) * 30;
+            _minuteTurn.Angle = (now.Minute + now.Second / 60.0) * 6;
+            if (_secondHand != null)
+            {
+                _secondHand.RenderTransform = _secondTurn ??= new RotateTransform(0, 50, 50);
+                _secondTurn.Angle = now.Second * 6;
+            }
         }
         if (_date != null) _date.Text = now.ToString(L.IsEnglish ? "dddd, MMMM d" : "dddd, d. MMMM", Culture);
         foreach (var (zone, text) in _rows)
         {
             var there = TimeZoneInfo.ConvertTime(now, TimeZoneInfo.Local, zone);
-            text.Text = (there.Date == now.Date ? "" : there.ToString("ddd ", Culture)) + there.ToString("t", Culture);
+            text.Text = (there.Date == now.Date ? "" : there.ToString("ddd ", Culture)) + Time(there);
         }
     }
 
@@ -305,11 +324,13 @@ internal sealed class CountdownView : Grid, IDisposable
 
     FrameworkElement Editor()
     {
-        var name = new TextBox { Text = _config.CountdownName };
+        var name = WidgetUi.Input(_config.CountdownName, double.NaN);
         var at = Target();
-        var date = new DatePicker { SelectedDate = at == null ? DateTime.Today.AddDays(7) : DateTime.ParseExact(_config.CountdownAt[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture) };
-        var time = new TextBox { Text = at == null ? "18:00" : _config.CountdownAt[11..], Width = 50, VerticalContentAlignment = VerticalAlignment.Center };
-        var zone = new ComboBox { Margin = new Thickness(4, 0, 0, 0), MinWidth = 70 };
+        var day0 = at == null ? DateTime.Today.AddDays(7) : DateTime.ParseExact(_config.CountdownAt[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var date = WidgetUi.Input(day0.ToString("d", Zones.Culture), double.NaN);
+        date.ToolTip = L.IsEnglish ? "MM/DD/YYYY" : "TT.MM.JJJJ";
+        var time = WidgetUi.Input(at == null ? "18:00" : _config.CountdownAt[11..], 64);
+        var zone = WidgetUi.Choice();
         foreach (var z in Zones.All) zone.Items.Add(z.Key);
         zone.SelectedItem = Zones.All.Any(z => z.Key == _config.CountdownZone) ? _config.CountdownZone : "CET";
         var error = WidgetUi.Text(12, 0.9);
@@ -322,7 +343,7 @@ internal sealed class CountdownView : Grid, IDisposable
         ok.SetResourceReference(StyleProperty, "HavenTextButton");
         ok.Click += (_, _) =>
         {
-            if (date.SelectedDate is not { } day || !TimeSpan.TryParse(time.Text, CultureInfo.InvariantCulture, out var t) || t < TimeSpan.Zero || t.TotalHours >= 24)
+            if (!DateTime.TryParse(date.Text.Trim(), Zones.Culture, DateTimeStyles.None, out var day) || !TimeSpan.TryParse(time.Text, CultureInfo.InvariantCulture, out var t) || t < TimeSpan.Zero || t.TotalHours >= 24)
             {
                 error.Text = L.T("Bitte Datum und Uhrzeit (z. B. 18:00) angeben.");
                 return;

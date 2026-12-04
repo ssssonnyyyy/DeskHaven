@@ -21,6 +21,22 @@ internal static class WidgetUi
         return t;
     }
 
+    /// <summary>A text field drawn like the haven, not as a white Windows box.</summary>
+    public static TextBox Input(string text, double width)
+    {
+        var box = new TextBox { Text = text, Width = width, VerticalContentAlignment = VerticalAlignment.Center };
+        box.SetResourceReference(FrameworkElement.StyleProperty, "HavenInput");
+        return box;
+    }
+
+    /// <summary>A drop-down list drawn like the haven.</summary>
+    public static ComboBox Choice()
+    {
+        var box = new ComboBox { Margin = new Thickness(5, 0, 0, 0), MinWidth = 74 };
+        box.SetResourceReference(FrameworkElement.StyleProperty, "HavenChoice");
+        return box;
+    }
+
     /// <summary>Runs only while the widget is on screen.</summary>
     public static DispatcherTimer Ticker(FrameworkElement owner, TimeSpan every, Action tick)
     {
@@ -96,8 +112,7 @@ internal sealed class SystemView : ScrollViewer, IDisposable
         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
         SetResourceReference(TemplateProperty, "HavenScrollViewer");
         _timer = WidgetUi.Ticker(this, TimeSpan.FromSeconds(2), Update);
-        Build();
-        Loaded += (_, _) => Build();
+        Loaded += (_, _) => Build(); // only here: the design (Studio or not) is known once the view is in its window
     }
 
     public void Build()
@@ -173,7 +188,7 @@ internal sealed class SystemView : ScrollViewer, IDisposable
                 else meter.Set(0, "–");
                 break;
             case "gputemp":
-                Temperature(meter, SystemStats.GpuTemperature(), "");
+                Temperature(meter, SystemStats.GpuTemperature(), L.T("Direkt nur bei NVIDIA. Für andere Grafikkarten im HWiNFO-Sensorfenster die GPU-Temperatur für „Gadget“ freigeben."));
                 break;
             case "cputemp":
                 Temperature(meter, SystemStats.CpuTemperature(), L.T("Dafür wird HWiNFO benötigt: im Sensorfenster die CPU-Temperatur für „Gadget“ freigeben. Rechtsklick → HWiNFO laden."));

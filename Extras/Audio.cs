@@ -471,7 +471,12 @@ internal sealed class DevicesView : ScrollViewer, IDisposable
                 button.Click += (_, _) =>
                 {
                     try { Audio.SetDefault(id); Update(); }
-                    catch (Exception ex) { Log.Error(ex); }
+                    catch (Exception ex)
+                    {
+                        Log.Error(ex);
+                        MessageBox.Show(L.F("Windows hat das Umschalten auf „{0}“ abgelehnt. In den Windows-Soundeinstellungen geht es von Hand.", d.Name),
+                            "DeskHaven", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
                 };
                 panel.Children.Add(button);
             }
