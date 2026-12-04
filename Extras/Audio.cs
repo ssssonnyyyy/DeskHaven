@@ -355,9 +355,12 @@ internal sealed class MixerView : ScrollViewer, IDisposable
                 row.Children.Add(head);
                 row.Children.Add(slider);
             }
+            var key = c.Id.Length == 0 ? "master" : c.Id;
+            FenceLook.ColorRow(row, _config, key, studio, _rows.Count, upright);
+            row.Background = Brushes.Transparent; // the whole row answers a right click
+            row.Tag = new FenceLook.ColorKey(key, c.Name);
             if (studio)
             {
-                FenceLook.Paint(row, _rows.Count, upright);
                 var card = new Border
                 {
                     Child = row, CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF)),

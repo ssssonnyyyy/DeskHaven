@@ -66,10 +66,20 @@ public sealed class FenceLook
         Color.FromRgb(0xE6, 0x4B, 0xD0), Color.FromRgb(0xF0, 0x45, 0x45), Color.FromRgb(0xF2, 0x84, 0x3B), Color.FromRgb(0xE8, 0xBC, 0x3A),
     };
 
-    /// <summary>Colors one row: bar fading in towards the knob, and the knob's centre.</summary>
-    public static void Paint(FrameworkElement row, int index, bool upright)
+    /// <summary>Marks a fader or value for the right-click menu.</summary>
+    internal sealed record ColorKey(string Key, string Name);
+
+    /// <summary>The own color if one was chosen, otherwise Studio's color by position, otherwise the design's.</summary>
+    public static void ColorRow(FrameworkElement row, FenceConfig config, string key, bool studio, int position, bool upright)
     {
-        var c = Accents[index % Accents.Length];
+        Color? own = config.ChannelColors.TryGetValue(key, out var hex) ? ParseColor(hex, Accents[0]) : null;
+        if (studio) Paint(row, own ?? Accents[position % Accents.Length], upright);
+        else if (own is { } c) row.Resources["ProgressFill"] = B(c);
+    }
+
+    /// <summary>Colors one row: bar fading in towards the knob, and the knob's centre.</summary>
+    static void Paint(FrameworkElement row, Color c, bool upright)
+    {
         var fill = new LinearGradientBrush(Color.FromArgb(0x70, c.R, c.G, c.B), c, upright ? -90 : 0);
         fill.Freeze();
         row.Resources["ProgressFill"] = fill;

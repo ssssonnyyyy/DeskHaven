@@ -115,11 +115,14 @@ internal sealed class SystemView : ScrollViewer, IDisposable
             if (id == "fps") name = "FPS";
             bool bar = id is not ("net" or "uptime" or "fps");
             var meter = new Meter(panel, name, _config.BarStyle, bar);
+            var value = (StackPanel)panel.Children[^1];
+            value.Background = Brushes.Transparent;
+            value.Tag = new FenceLook.ColorKey(id, name);
+            if (bar) FenceLook.ColorRow(value, _config, id, studio, color++, false);
             if (studio)
             {
                 // the same card behind each value as behind each mixer channel
                 var box = (FrameworkElement)panel.Children[^1];
-                if (bar) FenceLook.Paint(box, color++, false);
                 bool round = _config.BarStyle == "Ring" && bar;
                 panel.Children.RemoveAt(panel.Children.Count - 1);
                 box.Margin = new Thickness(0);

@@ -123,6 +123,7 @@ Menu → “More widgets”.
 - **Sections of a combo haven**: right-click a section for its own settings.
 - **Player building blocks**: choose cover shape, arrangement, text alignment, buttons, progress bar, artist and source one by one; the presets Classic, Slim, Poster, Record and Segments set them all at once.
 - **Studio style**: dark panel with a floating title; each mixer fader and system value gets its own color.
+- **Own colors**: right-click a mixer fader or system value → “Color”. Works in every style; in the mixer the color stays with the program.
 - **Sub-havens**: folders open in place; Backspace or the button at the bottom left goes back.
 
 ## Uninstall

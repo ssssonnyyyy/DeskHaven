@@ -123,6 +123,7 @@ Menü → „Weitere Widgets“.
 - **Bereiche im Kombi-Haven**: Rechtsklick auf einen Bereich zeigt dessen eigene Einstellungen.
 - **Player-Baukasten**: Cover-Form, Anordnung, Textausrichtung, Tasten, Fortschrittsbalken, Interpret und Quelle einzeln wählbar; die Vorlagen Klassisch, Schlank, Poster, Schallplatte und Segmente setzen alles auf einmal.
 - **Design „Studio“**: dunkles Panel mit schwebendem Titel; Mixer-Regler und Systemwerte bekommen je eine eigene Farbe.
+- **Eigene Farben**: Rechtsklick auf einen Mixer-Regler oder Systemwert → „Farbe“. Gilt in allen Designs; beim Mixer bleibt die Farbe beim Programm.
 - **Unter-Havens**: Ordner im Haven öffnen sich an Ort und Stelle; die Rücktaste oder der Knopf unten links führt zurück.
 
 ## Deinstallieren

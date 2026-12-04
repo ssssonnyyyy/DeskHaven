@@ -59,6 +59,8 @@ public sealed class FenceConfig
     public List<string> SystemBlocks { get; set; } = new();
     public string BarStyle { get; set; } = "";
     public bool MixerUpright { get; set; }
+    /// <summary>Own colors of single faders and values: program name or block id to "#RRGGBB".</summary>
+    public Dictionary<string, string> ChannelColors { get; set; } = new();
     /// <summary>"Combo" widget: several parts in one window, side by side or one below the other.</summary>
     public List<FenceConfig> Sections { get; set; } = new();
     public bool SectionsStacked { get; set; }
