@@ -1268,15 +1268,16 @@ public partial class FenceWindow : Window
     {
         if (WidgetHost.Content is not ComboView combo) return;
         var section = new FenceConfig { Widget = kind };
-        if (kind == "")
+        if (kind != "") { combo.Add(section); return; }
+        _manager.PickSectionFolder(this, FenceManager.Root, folder =>
         {
-            var dlg = new OpenFolderDialog { Title = L.T("Ordner für den Bereich wählen") };
-            if (Directory.Exists(FenceManager.Root)) dlg.InitialDirectory = FenceManager.Root;
-            if (dlg.ShowDialog() != true) return;
-            section.Tabs.Add(new FenceTab { Title = Path.GetFileName(dlg.FolderName), Folder = dlg.FolderName });
-        }
-        combo.Add(section);
+            section.Tabs.Add(new FenceTab { Title = Path.GetFileName(folder), Folder = folder });
+            combo.Add(section);
+        });
     }
+
+    /// <summary>After a section's folder was renamed outside DeskHaven.</summary>
+    internal void RebuildSections() => (WidgetHost.Content as ComboView)?.Build();
 
     void NewSubHaven()
     {
@@ -1769,6 +1770,7 @@ public partial class FenceWindow : Window
         if (Directory.Exists(Tab.Folder)) dlg.InitialDirectory = Tab.Folder;
         if (dlg.ShowDialog(this) != true) return;
         Tab.Folder = dlg.FolderName;
+        _inside.Clear(); // sub-havens belonged to the old folder
         OnTabsChanged();
         _manager.SaveSoon();
     }

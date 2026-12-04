@@ -76,7 +76,7 @@ internal sealed class ComboView : Grid, IDisposable
             }
             Add(stacked, new GridLength(Math.Max(0.05, section.Weight), GridUnitType.Star), 50);
             var view = Create(section);
-            Style(section, view);
+            StyleSection(section, view);
             var host = new Border { Child = view, ClipToBounds = true, Background = Brushes.Transparent };
             Place(host, stacked, i * 2);
             _parts.Add((section, host, view));
@@ -117,7 +117,7 @@ internal sealed class ComboView : Grid, IDisposable
     };
 
     /// <summary>Bar thickness of this section only.</summary>
-    static void Style(FenceConfig section, FrameworkElement view)
+    static void StyleSection(FenceConfig section, FrameworkElement view)
     {
         view.Resources.Remove("ProgressHeight");
         double? height = section.BarStyle switch { "Thick" => 11.0, "Line" => 2.0, "Segments" => 9.0, _ => null };
@@ -127,12 +127,14 @@ internal sealed class ComboView : Grid, IDisposable
     /// <summary>Choose another folder for a folder section.</summary>
     public void ChangeFolder(FenceConfig section)
     {
-        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = L.T("Ordner für den Bereich wählen") };
-        if (dlg.ShowDialog() != true) return;
-        section.Tabs.Clear();
-        section.Tabs.Add(new FenceTab { Title = Path.GetFileName(dlg.FolderName), Folder = dlg.FolderName });
-        Build();
-        _manager.SaveSoon();
+        var current = section.Tabs.Count > 0 ? section.Tabs[0].Folder : FenceManager.Root;
+        _manager.PickSectionFolder(Window.GetWindow(this), current, folder =>
+        {
+            section.Tabs.Clear();
+            section.Tabs.Add(new FenceTab { Title = Path.GetFileName(folder), Folder = folder });
+            Build();
+            _manager.SaveSoon();
+        });
     }
 
     /// <summary>The section an element belongs to, and its view.</summary>

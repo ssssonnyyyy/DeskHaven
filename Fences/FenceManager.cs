@@ -240,7 +240,7 @@ public sealed class FenceManager
 
     void Park(FenceTab t)
     {
-        if (!IsManaged(t.Folder) || !Directory.Exists(t.Folder)) return;
+        if (!IsManaged(t.Folder) || !Directory.Exists(t.Folder) || UsedBySection(t.Folder)) return;
         try
         {
             var park = Directory.CreateDirectory(ParkRoot);
@@ -467,7 +467,33 @@ public sealed class FenceManager
         Directory.Exists(Root) ? Directory.EnumerateDirectories(Root).Where(d => !IsHiddenDir(d)) : Enumerable.Empty<string>();
 
     internal bool IsReferenced(string folder) =>
-        _windows.Any(w => w.Config.Tabs.Any(t => FileOps.PathsEqual(t.Folder, folder)));
+        _windows.Any(w => w.Config.Tabs.Any(t => FileOps.PathsEqual(t.Folder, folder))) || UsedBySection(folder);
+
+    /// <summary>A folder shown as a section of a combo haven: it has no haven of its own and is never parked.</summary>
+    bool UsedBySection(string folder) =>
+        _layout.Fences.Any(c => c.Sections.Any(s => s.Tabs.Any(t => FileOps.PathsEqual(t.Folder, folder))));
+
+    int _picking;
+
+    /// <summary>
+    /// Picks the folder of a combo section. A folder made inside the dialog must not get its own haven first,
+    /// so new folders in the DeskHaven folder are only looked at again once the section knows its folder.
+    /// </summary>
+    internal void PickSectionFolder(Window? owner, string? initial, Action<string> use)
+    {
+        _picking++;
+        try
+        {
+            var dlg = new OpenFolderDialog { Title = L.T("Ordner für den Bereich wählen") };
+            if (Directory.Exists(initial)) dlg.InitialDirectory = initial;
+            if (owner != null ? dlg.ShowDialog(owner) == true : dlg.ShowDialog() == true) use(dlg.FolderName);
+        }
+        finally
+        {
+            _picking--;
+            if (_picking == 0) Dispatch(SyncRootFolders);
+        }
+    }
 
     FenceConfig? FindRemoved(string folder) =>
         _layout.Removed.FirstOrDefault(c => c.Tabs.Any(t => FileOps.PathsEqual(t.Folder, folder)));
@@ -501,7 +527,7 @@ public sealed class FenceManager
 
     void OnRootCreated(string path)
     {
-        if (!Directory.Exists(path) || IsHiddenDir(path) || IsReferenced(path)) return;
+        if (_picking > 0 || !Directory.Exists(path) || IsHiddenDir(path) || IsReferenced(path)) return;
         var removed = FindRemoved(path); // e.g. restored from the recycle bin
         if (removed != null) Restore(removed);
         else CreateFence(path);
@@ -554,6 +580,19 @@ public sealed class FenceManager
         }
         foreach (var t in _layout.Removed.SelectMany(c => c.Tabs).Where(t => FileOps.PathsEqual(t.Folder, oldPath)))
             t.Folder = newPath;
+        // combo sections follow the folder too
+        foreach (var w in _windows.ToList())
+        {
+            var moved = w.Config.Sections.SelectMany(s => s.Tabs).Where(t => FileOps.PathsEqual(t.Folder, oldPath)).ToList();
+            if (moved.Count == 0) continue;
+            foreach (var t in moved)
+            {
+                t.Folder = newPath;
+                if (t.Title == oldName) t.Title = newName;
+            }
+            any = true;
+            w.RebuildSections();
+        }
 
         if (!any) OnRootCreated(newPath); // a folder that had no fence yet
         SaveSoon();
