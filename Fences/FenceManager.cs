@@ -302,9 +302,25 @@ public sealed class FenceManager
         SaveSoon();
     }
 
-    public void DetachTab(FenceWindow w, int index)
+    public void AddTab(FenceWindow w)
     {
-        if (w.Config.Tabs.Count < 2 || index < 0 || index >= w.Config.Tabs.Count) return;
+        var name = UniqueName(Root, L.T("Neuer Tab"));
+        var folder = Path.Combine(Root, name);
+        Directory.CreateDirectory(folder); // referenced below before the root watcher reacts
+        w.AddTabs(new List<FenceTab> { new() { Title = name, Folder = folder } });
+        w.ShowNewTab();
+        SaveSoon();
+    }
+
+    /// <summary>Same as removing a haven: parked and restorable, nothing is deleted.</summary>
+    public void RemoveTab(FenceWindow w, int index)
+    {
+        if (DetachTab(w, index) is { } alone) RemoveFence(alone);
+    }
+
+    public FenceWindow? DetachTab(FenceWindow w, int index)
+    {
+        if (w.Config.Tabs.Count < 2 || index < 0 || index >= w.Config.Tabs.Count) return null;
         var tab = w.Config.Tabs[index];
         w.Config.Tabs.RemoveAt(index);
         w.OnTabsChanged();
@@ -320,8 +336,9 @@ public sealed class FenceManager
         c.CopyLookFrom(w.Config);
         c.Tabs.Add(tab);
         _layout.Fences.Add(c);
-        Open(c);
+        var opened = Open(c);
         SaveSoon();
+        return opened;
     }
 
     // ------------------------------------------------------------------ magnetic snapping and attached groups

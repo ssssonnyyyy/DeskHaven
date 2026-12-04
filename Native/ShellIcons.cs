@@ -21,9 +21,12 @@ internal static class ShellIcons
         if (large is not BitmapSource b || Math.Max(b.PixelWidth, b.PixelHeight) <= sizePx) return large;
         double scale = (double)sizePx / Math.Max(b.PixelWidth, b.PixelHeight);
         int w = Math.Max(1, (int)Math.Round(b.PixelWidth * scale)), h = Math.Max(1, (int)Math.Round(b.PixelHeight * scale));
+        // the scaling mode only takes effect on a drawing group; set on the visual it is ignored when rendering
+        var group = new DrawingGroup();
+        RenderOptions.SetBitmapScalingMode(group, BitmapScalingMode.Fant);
+        group.Children.Add(new ImageDrawing(b, new System.Windows.Rect(0, 0, w, h)));
         var visual = new DrawingVisual();
-        RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);
-        using (var dc = visual.RenderOpen()) dc.DrawImage(b, new System.Windows.Rect(0, 0, w, h));
+        using (var dc = visual.RenderOpen()) dc.DrawDrawing(group);
         var result = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
         result.Render(visual);
         result.Freeze();

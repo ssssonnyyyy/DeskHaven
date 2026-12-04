@@ -55,6 +55,10 @@ public sealed class FenceConfig
     public bool ClockSeconds { get; set; }
     public List<string> ClockZones { get; set; } = new();
     public bool ClockConverter { get; set; }
+    /// <summary>"" = left, "Center", "Right".</summary>
+    public string Align { get; set; } = "";
+    /// <summary>"" = title always, "Hover" = only under the mouse, "Hidden" = never.</summary>
+    public string TitleMode { get; set; } = "";
     /// <summary>Show game covers instead of icons.</summary>
     public bool CoverView { get; set; }
 
@@ -101,6 +105,8 @@ public sealed class FenceConfig
 
     public void CopyLookFrom(FenceConfig other)
     {
+        Align = other.Align;
+        TitleMode = other.TitleMode;
         Style = other.Style;
         Color = other.Color;
         Opacity = other.Opacity;

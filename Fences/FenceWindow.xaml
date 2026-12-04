@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:sys="clr-namespace:System;assembly=System.Runtime"
         xmlns:local="clr-namespace:DeskHaven"
+        xmlns:fences="clr-namespace:DeskHaven.Fences"
         Title="DeskHaven"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize"
@@ -22,6 +23,7 @@
         <sys:Double x:Key="IconSize">40</sys:Double>
         <sys:Double x:Key="ItemWidth">76</sys:Double>
         <Visibility x:Key="LabelVisibility">Visible</Visibility>
+        <HorizontalAlignment x:Key="ItemsAlign">Left</HorizontalAlignment>
         <SolidColorBrush x:Key="ScrollThumbBrush" Color="#60FFFFFF" />
         <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#A8FFFFFF" />
         <SolidColorBrush x:Key="ScrollTrackBrush" Color="#14FFFFFF" />
@@ -287,7 +289,7 @@
                 </ListBox.Template>
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <WrapPanel />
+                        <fences:AlignWrapPanel Align="{DynamicResource ItemsAlign}" />
                     </ItemsPanelTemplate>
                 </ListBox.ItemsPanel>
             </ListBox>

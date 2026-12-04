@@ -26,7 +26,7 @@ public partial class FenceWindow : Window
               CmdNewFence = 0x8005, CmdRemoveFence = 0x8006, CmdLock = 0x8007, CmdCollapse = 0x8008,
               CmdDetachTab = 0x8009, CmdSettings = 0x800A, CmdLabels = 0x800B, CmdCustomColor = 0x800C,
               CmdColorDefault = 0x800D, CmdStyleDefault = 0x800E, CmdOpacityDefault = 0x800F, CmdIconDefault = 0x8010,
-              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C, CmdPickCover = 0x801D, CmdClearCover = 0x801E, CmdLookPanel = 0x801F, CmdSeconds = 0x8020, CmdConverter = 0x8021, CmdZoneBase = 0x8600,
+              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C, CmdPickCover = 0x801D, CmdClearCover = 0x801E, CmdLookPanel = 0x801F, CmdSeconds = 0x8020, CmdConverter = 0x8021, CmdZoneBase = 0x8600, CmdAddTab = 0x8030, CmdRemoveTab = 0x8031, CmdAlignLeft = 0x8032, CmdAlignCenter = 0x8033, CmdAlignRight = 0x8034, CmdTitleAlways = 0x8035, CmdTitleHover = 0x8036, CmdTitleNone = 0x8037,
               CmdOpacityBase = 0x8100, CmdStyleBase = 0x8200, CmdColorBase = 0x8300, CmdIconBase = 0x8400,
               CmdSortBase = 0x8500;
 
@@ -72,6 +72,7 @@ public partial class FenceWindow : Window
 
     // roll-up
     bool _shownCollapsed;
+    UIElement? _dragHandle;
     bool _menuOpen;
     bool _draggingOut;
 
@@ -102,6 +103,10 @@ public partial class FenceWindow : Window
         _manager = manager;
         Config = config;
         Items.ItemsSource = _items;
+        Root.MouseLeftButtonDown += Root_MouseLeftButtonDown;
+        Root.MouseMove += TitleArea_MouseMove;
+        Root.MouseLeftButtonUp += TitleArea_MouseLeftButtonUp;
+        Root.LostMouseCapture += (s, e) => { if (_titlePressed && e.OriginalSource == _dragHandle) EndTitlePress(); };
 
         _refreshTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(250) };
         _refreshTimer.Tick += (_, _) => { _refreshTimer.Stop(); Refresh(); };
@@ -177,10 +182,13 @@ public partial class FenceWindow : Window
         _titleBottomShown = bottom;
         _look = look;
 
-        // Title row first or last; the content row always in the middle.
-        Grid.SetRow(TitleArea, bottom ? 2 : 0);
-        TitleRow.Height = new GridLength(bottom ? 0 : look.TitleRowHeight);
-        TitleRowBottom.Height = new GridLength(bottom ? look.TitleRowHeight : 0);
+        Resources["ItemsAlign"] = Config.Align switch
+        {
+            "Center" => HorizontalAlignment.Center,
+            "Right" => HorizontalAlignment.Right,
+            _ => HorizontalAlignment.Left,
+        };
+        PlaceTitle();
 
         Resources["ScrollThumbBrush"] = look.ScrollThumb;
         Resources["ScrollThumbHoverBrush"] = look.ScrollThumbHover;
@@ -242,6 +250,37 @@ public partial class FenceWindow : Window
         if (!EdgeDocking && _hwnd != IntPtr.Zero) Undock(); // switched off while docked
         if (_shownCollapsed && _hwnd != IntPtr.Zero) ResizeCollapsed();
         if (IsLoaded) Refresh(); // icon size may have changed
+    }
+
+    /// <summary>
+    /// Always shown: the title has its own row. "Hover": it floats over the content while the mouse is inside.
+    /// "Hidden": never. A rolled-up haven consists of its title, so it always shows then.
+    /// </summary>
+    void PlaceTitle()
+    {
+        bool bottom = _titleBottomShown;
+        bool own = Config.TitleMode == "" || CollapseMode || TitleEdit.Visibility == Visibility.Visible;
+        double height = _look.TitleRowHeight;
+        TitleRow.Height = new GridLength(own && !bottom ? height : 0);
+        TitleRowBottom.Height = new GridLength(own && bottom ? height : 0);
+        Grid.SetRow(TitleArea, own ? (bottom ? 2 : 0) : 1);
+        Panel.SetZIndex(TitleArea, own ? 0 : 5);
+        TitleArea.Height = own ? double.NaN : height;
+        TitleArea.VerticalAlignment = own ? VerticalAlignment.Stretch : bottom ? VerticalAlignment.Bottom : VerticalAlignment.Top;
+        // floating over icons it needs its own backing
+        TitleArea.Background = own ? Brushes.Transparent : new SolidColorBrush(Color.FromArgb(0xE0, EffColor.R, EffColor.G, EffColor.B));
+        TitleArea.Visibility = own || (Config.TitleMode == "Hover" && IsMouseOver) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Without a fixed title the haven is moved by dragging any free area.</summary>
+    void Root_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (Config.TitleMode == "" || _resizeEdge != Edge.None) return;
+        for (var d = e.OriginalSource as DependencyObject; d != null && d != Root;
+             d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+            if (d is ListBoxItem or System.Windows.Controls.Primitives.ButtonBase or TextBox or ComboBox or Slider
+                or System.Windows.Controls.Primitives.ScrollBar or FrameworkElement { Cursor: not null }) return;
+        TitleArea_MouseLeftButtonDown(sender, e);
     }
 
     void UpdateTitle()
@@ -358,6 +397,7 @@ public partial class FenceWindow : Window
         }
         int y = AnchorBottom ? r.Bottom - h : r.Top; // docked at the bottom: grow upwards
         _shownCollapsed = collapse;
+        PlaceTitle();
         TitleBar.CornerRadius = collapse ? _look.TitleCornersCollapsed : _look.TitleCorners;
         SetWindowPos(_hwnd, IntPtr.Zero, r.Left, y, r.Right - r.Left, h, SWP_NOZORDER | SWP_NOACTIVATE);
     }
@@ -413,6 +453,7 @@ public partial class FenceWindow : Window
     {
         _collapseTimer.Stop();
         if (CollapseMode && _shownCollapsed) SetShownCollapsed(false);
+        if (Config.TitleMode != "") PlaceTitle();
         UpdateLinkButton();
     }
 
@@ -564,6 +605,7 @@ public partial class FenceWindow : Window
     {
         if (_resizeEdge == Edge.None) Cursor = null;
         LinkButton.Visibility = Visibility.Collapsed;
+        if (Config.TitleMode != "" && !_titlePressed) PlaceTitle();
         ScheduleCollapse();
     }
 
@@ -623,7 +665,8 @@ public partial class FenceWindow : Window
         GetWindowRect(_hwnd, out _moveRect);
         _titlePressed = true;
         _moving = false;
-        TitleArea.CaptureMouse();
+        _dragHandle = (UIElement)sender; // the title, or the whole haven when there is no fixed title
+        _dragHandle.CaptureMouse();
         e.Handled = true;
     }
 
@@ -716,7 +759,7 @@ public partial class FenceWindow : Window
         _group = new List<(FenceWindow, RECT)>();
         _mergeTarget?.SetMergeHighlight(false);
         _mergeTarget = null;
-        if (TitleArea.IsMouseCaptured) TitleArea.ReleaseMouseCapture();
+        if (_dragHandle?.IsMouseCaptured == true) _dragHandle.ReleaseMouseCapture();
     }
 
     void TitleArea_LostMouseCapture(object sender, MouseEventArgs e)
@@ -1135,6 +1178,16 @@ public partial class FenceWindow : Window
             MenuEntry.Separator,
             new(CmdTitleTop, L.T("Oben"), Config.TitleBottom == false),
             new(CmdTitleBottom, L.T("Unten"), Config.TitleBottom == true),
+            MenuEntry.Separator,
+            new(CmdTitleAlways, L.T("Immer anzeigen"), Config.TitleMode == ""),
+            new(CmdTitleHover, L.T("Nur beim Drüberfahren"), Config.TitleMode == "Hover"),
+            new(CmdTitleNone, L.T("Kein Titel"), Config.TitleMode == "Hidden"),
+        };
+        var alignSub = new List<MenuEntry>
+        {
+            new(CmdAlignLeft, L.T("Linksbündig"), Config.Align == ""),
+            new(CmdAlignCenter, L.T("Zentriert"), Config.Align == "Center"),
+            new(CmdAlignRight, L.T("Rechtsbündig"), Config.Align == "Right"),
         };
 
         var sortSub = SortModes.Select((m, i) => new MenuEntry(CmdSortBase + i, L.T(m.Name), Tab.SortBy == m.Id)).ToList();
@@ -1155,7 +1208,8 @@ public partial class FenceWindow : Window
             new(0, L.T("Farbe"), Sub: colorSub),
             new(0, L.T("Deckkraft"), Sub: opacitySub),
             new(0, L.T("Symbole"), Sub: iconSub),
-            new(0, L.T("Titelposition"), Sub: titleSub),
+            new(0, L.T("Titel"), Sub: titleSub),
+            new(0, L.T("Ausrichtung"), Sub: alignSub),
             new(0, L.T("Sortieren nach"), Sub: sortSub),
             new(CmdCoverView, L.T("Spiele-Cover anzeigen"), Config.CoverView),
             MenuEntry.Separator,
@@ -1169,7 +1223,12 @@ public partial class FenceWindow : Window
                 new(CmdConverter, L.T("Zeit umrechnen"), Config.ClockConverter),
                 MenuEntry.Separator,
             });
-        if (Config.Tabs.Count > 1) custom.Add(new(CmdDetachTab, L.T("Tab als eigenes DeskHaven lösen")));
+        if (!Config.IsWidget) custom.Add(new(CmdAddTab, L.T("Neuer Tab")));
+        if (Config.Tabs.Count > 1)
+        {
+            custom.Add(new(CmdDetachTab, L.T("Tab als eigenes DeskHaven lösen")));
+            custom.Add(new(CmdRemoveTab, L.T("Tab entfernen…"), Enabled: !(Config.Locked && S.DeleteProtection)));
+        }
         custom.AddRange(new[]
         {
             MenuEntry.Separator,
@@ -1270,6 +1329,14 @@ public partial class FenceWindow : Window
                 if (!Config.ClockZones.Remove(zone)) Config.ClockZones.Add(zone);
                 ClockChanged();
                 break;
+            case CmdTitleAlways: Config.TitleMode = ""; LookChanged(); break;
+            case CmdTitleHover: Config.TitleMode = "Hover"; LookChanged(); break;
+            case CmdTitleNone: Config.TitleMode = "Hidden"; LookChanged(); break;
+            case CmdAlignLeft: Config.Align = ""; LookChanged(); break;
+            case CmdAlignCenter: Config.Align = "Center"; LookChanged(); break;
+            case CmdAlignRight: Config.Align = "Right"; LookChanged(); break;
+            case CmdAddTab: _manager.AddTab(this); break;
+            case CmdRemoveTab: ConfirmRemoveTab(); break;
             case CmdCalendarSetup: Agenda.CalendarSetup.Open(); break;
             case CmdSettings: _manager.OpenSettings(); break;
             case CmdRemoveFence: ConfirmRemove(); break;
@@ -1300,6 +1367,21 @@ public partial class FenceWindow : Window
         if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
         Config.Color = FenceLook.ToHex(Color.FromRgb(dlg.Color.R, dlg.Color.G, dlg.Color.B));
         LookChanged();
+    }
+
+    /// <summary>A new tab with its own folder; the name can be typed right away.</summary>
+    internal void ShowNewTab()
+    {
+        SwitchTab(Config.Tabs.Count - 1);
+        BeginTitleEdit();
+    }
+
+    void ConfirmRemoveTab()
+    {
+        if (MessageBox.Show(this,
+                L.F("Tab „{0}“ entfernen?\n\nEs wird nichts gelöscht. Wiederherstellen kannst du ihn über das DeskHaven-Symbol in der Taskleiste → „Entfernte DeskHavens wiederherstellen“.", Tab.Title),
+                "DeskHaven", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+            _manager.RemoveTab(this, Config.ActiveTab);
     }
 
     void ConfirmRemove()
@@ -1394,6 +1476,7 @@ public partial class FenceWindow : Window
     {
         TitleEdit.Text = Tab.Title;
         TitleEdit.Visibility = Visibility.Visible;
+        PlaceTitle();
         UpdateTitle();
         Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
         {
@@ -1416,6 +1499,7 @@ public partial class FenceWindow : Window
             if (_manager.RenameTabFolder(Tab, old)) OnTabsChanged();
             _manager.SaveSoon();
         }
+        PlaceTitle();
         UpdateTitle();
     }
 
