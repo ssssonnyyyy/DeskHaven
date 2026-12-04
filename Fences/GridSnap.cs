@@ -16,6 +16,9 @@ internal readonly struct GridSnap
     readonly int _ox, _oy;
     readonly double _cell, _gap;
 
+    /// <summary>One cell in pixels.</summary>
+    public double Cell => _cell;
+
     GridSnap(int ox, int oy, double cell, double gap)
     {
         _ox = ox; _oy = oy; _cell = cell; _gap = gap;

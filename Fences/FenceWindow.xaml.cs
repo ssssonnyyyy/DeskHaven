@@ -702,6 +702,7 @@ public partial class FenceWindow : Window
             if (_resizeEdge.HasFlag(Edge.Right)) right = g.RightKeeping(r.Right + dx, left, minW);
             if (_resizeEdge.HasFlag(Edge.Top)) top = g.TopKeeping(r.Top + dy, bottom, minH);
             if (_resizeEdge.HasFlag(Edge.Bottom)) bottom = g.BottomKeeping(r.Bottom + dy, top, minH);
+            (left, top, right, bottom) = InsideDesktop(r, left, top, right, bottom, Math.Max(1, (int)Math.Round(g.Cell)), minW, minH);
             if (GetRect() is var now && now.Left == left && now.Top == top && now.Right == right && now.Bottom == bottom) return;
             SetWindowPos(_hwnd, IntPtr.Zero, left, top, right - left, bottom - top, SWP_NOZORDER | SWP_NOACTIVATE);
             return;
@@ -712,7 +713,34 @@ public partial class FenceWindow : Window
         if (_resizeEdge.HasFlag(Edge.Right)) right = Math.Max(SnapTo(r.Right + dx, xs, th), r.Left + minW);
         if (_resizeEdge.HasFlag(Edge.Top)) top = Math.Min(SnapTo(r.Top + dy, ys, th), r.Bottom - minH);
         if (_resizeEdge.HasFlag(Edge.Bottom)) bottom = Math.Max(SnapTo(r.Bottom + dy, ys, th), r.Top + minH);
+        if (S.SnapToFences)
+        {
+            // The outer screen edges pull like the edges of other havens.
+            DesktopLayer.MonitorRects(new POINT { X = (r.Left + r.Right) / 2, Y = (r.Top + r.Bottom) / 2 }, out _, out var wa);
+            if (_resizeEdge.HasFlag(Edge.Left) && Math.Abs(left - wa.Left) <= th) left = wa.Left;
+            if (_resizeEdge.HasFlag(Edge.Right) && Math.Abs(right - wa.Right) <= th) right = wa.Right;
+            if (_resizeEdge.HasFlag(Edge.Top) && Math.Abs(top - wa.Top) <= th) top = wa.Top;
+            if (_resizeEdge.HasFlag(Edge.Bottom) && Math.Abs(bottom - wa.Bottom) <= th) bottom = wa.Bottom;
+        }
+        (left, top, right, bottom) = InsideDesktop(r, left, top, right, bottom, 1, minW, minH);
         SetWindowPos(_hwnd, IntPtr.Zero, left, top, right - left, bottom - top, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
+    /// <summary>A dragged edge stops at an outer screen edge (on the grid: at the last whole cell inside).</summary>
+    (int, int, int, int) InsideDesktop(RECT r, int left, int top, int right, int bottom, int step, int minW, int minH)
+    {
+        var center = new POINT { X = (r.Left + r.Right) / 2, Y = (r.Top + r.Bottom) / 2 };
+        DesktopLayer.MonitorRects(center, out var mon, out var wa);
+        int cy = Math.Clamp(center.Y, mon.Top, mon.Bottom - 1), cx = Math.Clamp(center.X, mon.Left, mon.Right - 1);
+        if (left < wa.Left && left < r.Left && DesktopLayer.IsOutsideDesktop(mon.Left - 2, cy))
+            left = Math.Min(r.Left, left + (wa.Left - left + step - 1) / step * step);
+        if (right > wa.Right && right > r.Right && DesktopLayer.IsOutsideDesktop(mon.Right + 1, cy))
+            right = Math.Max(r.Right, right - (right - wa.Right + step - 1) / step * step);
+        if (top < wa.Top && top < r.Top && DesktopLayer.IsOutsideDesktop(cx, mon.Top - 2))
+            top = Math.Min(r.Top, top + (wa.Top - top + step - 1) / step * step);
+        if (bottom > wa.Bottom && bottom > r.Bottom && DesktopLayer.IsOutsideDesktop(cx, mon.Bottom + 1))
+            bottom = Math.Max(r.Bottom, bottom - (bottom - wa.Bottom + step - 1) / step * step);
+        return (left, top, right, bottom);
     }
 
     static int SnapTo(int value, List<int> lines, int th)
@@ -895,6 +923,7 @@ public partial class FenceWindow : Window
             dx += sx;
             dy += sy;
         }
+        (dx, dy) = KeepOnDesktop(r, dx, dy);
         SetWindowPos(_hwnd, IntPtr.Zero, r.Left + dx, r.Top + dy, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         foreach (var (w, wr) in _group)
             SetWindowPos(w.Hwnd, IntPtr.Zero, wr.Left + dx, wr.Top + dy, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
@@ -907,6 +936,46 @@ public partial class FenceWindow : Window
             _mergeTarget = target;
             _mergeTarget?.SetMergeHighlight(true);
         }
+    }
+
+    /// <summary>
+    /// Havens snap to the outer screen edges and cannot be pushed past them (with or without folding at the edge).
+    /// Edges with another screen behind them stay open, so a haven can still move across screens.
+    /// </summary>
+    (int Dx, int Dy) KeepOnDesktop(RECT r, int dx, int dy)
+    {
+        var b = r; // the haven together with the havens attached to it
+        foreach (var (_, wr) in _group)
+        {
+            b.Left = Math.Min(b.Left, wr.Left); b.Top = Math.Min(b.Top, wr.Top);
+            b.Right = Math.Max(b.Right, wr.Right); b.Bottom = Math.Max(b.Bottom, wr.Bottom);
+        }
+        var p = new RECT { Left = b.Left + dx, Top = b.Top + dy, Right = b.Right + dx, Bottom = b.Bottom + dy };
+        var center = new POINT { X = (p.Left + p.Right) / 2, Y = (p.Top + p.Bottom) / 2 };
+        DesktopLayer.MonitorRects(center, out var mon, out var wa);
+        int cy = Math.Clamp(center.Y, mon.Top, mon.Bottom - 1), cx = Math.Clamp(center.X, mon.Left, mon.Right - 1);
+        bool left = DesktopLayer.IsOutsideDesktop(mon.Left - 2, cy), right = DesktopLayer.IsOutsideDesktop(mon.Right + 1, cy);
+        bool top = DesktopLayer.IsOutsideDesktop(cx, mon.Top - 2), bottom = DesktopLayer.IsOutsideDesktop(cx, mon.Bottom + 1);
+
+        // On the grid a haven is pushed back by whole cells, so it stays on the grid.
+        int step = _manager.GridActive ? Math.Max(1, (int)Math.Round(GridSnap.At(p, S).Cell)) : 1;
+        static int Back(int over, int step) => (over + step - 1) / step * step;
+
+        if (!_manager.GridActive && S.SnapToFences)
+        {
+            // Magnetic, like the edges of other havens.
+            int th = (int)(SnapDistance * Scale);
+            if (left && Math.Abs(p.Left - wa.Left) <= th) dx += wa.Left - p.Left;
+            else if (right && Math.Abs(p.Right - wa.Right) <= th) dx += wa.Right - p.Right;
+            if (top && Math.Abs(p.Top - wa.Top) <= th) dy += wa.Top - p.Top;
+            else if (bottom && Math.Abs(p.Bottom - wa.Bottom) <= th) dy += wa.Bottom - p.Bottom;
+            p = new RECT { Left = b.Left + dx, Top = b.Top + dy, Right = b.Right + dx, Bottom = b.Bottom + dy };
+        }
+        if (left && p.Left < wa.Left) dx += Back(wa.Left - p.Left, step);
+        else if (right && p.Right > wa.Right) dx -= Back(p.Right - wa.Right, step);
+        if (top && p.Top < wa.Top) dy += Back(wa.Top - p.Top, step);
+        else if (bottom && p.Bottom > wa.Bottom) dy -= Back(p.Bottom - wa.Bottom, step);
+        return (dx, dy);
     }
 
     void TitleArea_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
