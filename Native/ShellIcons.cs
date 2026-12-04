@@ -17,7 +17,7 @@ internal static class ShellIcons
     public static ImageSource? Get(string path, int sizePx)
     {
         var large = Load(path, Math.Max(256, sizePx));
-        if (large is BitmapSource padded && IsPadded(padded)) large = Load(path, Math.Max(48, sizePx));
+        if (large is BitmapSource padded && IsPadded(padded)) large = Load(path, 48); // any larger request gets the frame again
         if (large is not BitmapSource b || Math.Max(b.PixelWidth, b.PixelHeight) <= sizePx) return large;
         double scale = (double)sizePx / Math.Max(b.PixelWidth, b.PixelHeight);
         int w = Math.Max(1, (int)Math.Round(b.PixelWidth * scale)), h = Math.Max(1, (int)Math.Round(b.PixelHeight * scale));

@@ -209,15 +209,22 @@ internal static class Audio
                 s.GetProcessId(out var pid);
                 try
                 {
-                    using var p = Process.GetProcessById(pid);
-                    id = p.ProcessName;
-                    name = p.MainWindowHandle != IntPtr.Zero && Friendly(p) is { Length: > 0 } f ? f : id;
+                    if (!Names.TryGetValue(pid, out var known))
+                    {
+                        // looking up the product name reads the program file: once per process
+                        using var p = Process.GetProcessById(pid);
+                        known = (p.ProcessName, Friendly(p) is { Length: > 0 } f ? f : p.ProcessName);
+                        Names[pid] = known;
+                    }
+                    (id, name) = known;
                 }
                 catch (Exception) { continue; } // the program just ended
             }
             yield return (id, name, (ISimpleAudioVolume)s);
         }
     }
+
+    static readonly Dictionary<int, (string Id, string Name)> Names = new();
 
     static string? Friendly(Process p)
     {

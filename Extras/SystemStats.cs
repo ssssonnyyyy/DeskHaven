@@ -28,7 +28,18 @@ internal static class SystemStats
     static IntPtr s_query, s_counter;
 
     /// <summary>Busiest engine type (3D, video, ...), summed over all processes.</summary>
+    static double? s_load;
+    static long s_loadAt;
+
     public static double? GpuLoad()
+    {
+        if (s_loadAt != 0 && Environment.TickCount64 - s_loadAt < 1500) return s_load;
+        s_load = MeasureGpuLoad();
+        s_loadAt = Environment.TickCount64;
+        return s_load;
+    }
+
+    static double? MeasureGpuLoad()
     {
         if (s_query == IntPtr.Zero)
         {
@@ -113,8 +124,11 @@ internal static class SystemStats
     static long s_down, s_up, s_at;
 
     /// <summary>Active connection and bytes per second since the last call.</summary>
+    static (string Name, double Down, double Up) s_net;
+
     public static (string Name, double Down, double Up) Network()
     {
+        if (s_at != 0 && Environment.TickCount64 - s_at < 1500) return s_net;
         long down = 0, up = 0;
         string name = "";
         try
@@ -135,6 +149,6 @@ internal static class SystemStats
         double seconds = s_at == 0 ? 0 : (now - s_at) / 1000.0;
         var result = (name, seconds > 0 ? Math.Max(0, down - s_down) / seconds : 0, seconds > 0 ? Math.Max(0, up - s_up) / seconds : 0);
         (s_down, s_up, s_at) = (down, up, now);
-        return result;
+        return s_net = result;
     }
 }

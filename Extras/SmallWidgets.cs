@@ -224,6 +224,8 @@ internal sealed class Meter
         else
         {
             _value = WidgetUi.Text(12, 0.8);
+            if (style == "Ring") box.Width = 230; // network and uptime get their own line under the rings
+            label.Margin = new Thickness(0, 0, 8, 0);
             var head = new DockPanel { Margin = new Thickness(0, 0, 0, 3) };
             DockPanel.SetDock(_value, Dock.Right);
             head.Children.Add(_value);
