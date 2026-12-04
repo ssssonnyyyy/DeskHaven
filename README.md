@@ -4,18 +4,21 @@
 
 Desktop-Organizer für Windows 10/11: Havens bündeln Dateien und Verknüpfungen direkt auf dem Desktop.
 
-- Havens mit eigenem Ordner, Tabs, Andocken, Einklappen, Sperren
-- Vier Designs (Kantig, Abgerundet, Kristall, Bonbon), Farben und Deckkraft
+- Havens mit eigenem Ordner, Tabs, Unter-Havens, Andocken, Einklappen, Sperren
+- Fünf Designs (Kantig, Abgerundet, Kristall, Bonbon, Studio), Farben, Deckkraft, Titel und Scrollleisten nach Wunsch
+- Kombi-Havens: mehrere Widgets und Ordner in einem Fenster
 - Assistent zum automatischen Sortieren des Desktops
-- Widgets: Media-Player (Spotify, Browser, VLC …) und Kalender (iCal-Adresse, nur lesen)
-- Schnellsuche per Strg+Alt+Leertaste
-- Eingang für neue Downloads, Uhr, Notiz und Systemwerte
-- Spiele mit Covern und „Zuletzt gespielt“, auf Wunsch Farbe passend zum Hintergrundbild
+- Widgets: Media-Player als Baukasten, Kalender (iCal-Adresse, nur lesen), Uhr mit Zeitzonen und Umrechner, Countdown, Lautstärkemixer, Audioausgabe
+- System-Widget mit Prozessor, Grafikkarte, Temperaturen, FPS, Netzwerk und Laufwerken
+- Schnellsuche per Strg+Alt+Leertaste, Eingang für neue Downloads, Notiz
+- Spiele mit Covern (Steam, Epic, selbst gemalt) und „Zuletzt gespielt“, auf Wunsch Farbe passend zum Hintergrundbild
 - Deutsch und Englisch
 
 Die [Kurzanleitung mit Screenshots](docs/ANLEITUNG.md) erklärt die Bedienung.
 
 English: [Quick guide with screenshots](docs/GUIDE.en.md)
+
+Änderungen pro Version: [Changelog](CHANGELOG.md)
 
 ![DeskHaven](docs/bilder/uebersicht.png)
 

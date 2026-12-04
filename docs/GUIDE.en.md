@@ -20,7 +20,9 @@ On first start you pick style, color, opacity and icon size with a preview and s
 
 ## Updates
 
-Shortly after start DeskHaven checks once for a new version, downloads it from [DeskHaven-Releases](https://github.com/ssssonnyyyy/DeskHaven-Releases/releases), installs it in the background and restarts.
+Shortly after start DeskHaven checks once for a new version, downloads it from [DeskHaven-Releases](https://github.com/ssssonnyyyy/DeskHaven-Releases/releases), installs it in the background and restarts. Your arrangement, settings and files stay as they are. If a screen is still off at start, its havens return to their place as soon as it is there.
+
+What changed in each version is in the [changelog](../CHANGELOG.md#changes-english).
 
 ## Havens
 
@@ -42,11 +44,11 @@ A haven is a window on the desktop that shows a folder inside `DeskHaven` in you
 
 ## Styles
 
-Sharp, Rounded, Crystal and Candy, each with its own color and opacity. The title can sit at the top or the bottom.
+Sharp, Rounded, Crystal, Candy and Studio, each with its own color and opacity. The title can sit at the top or the bottom. **Studio** is a dark panel with a floating title, where each mixer fader and system value gets its own color (picture under [volume mixer](#volume-mixer-and-audio-output)).
 
-![The four styles](images-en/designs.png)
+![Four of the styles](images-en/designs.png)
 
-**Try it out:** right-click a haven → “Adjust look…”. Every click on style, color or opacity shows on the haven at once.
+**Try it out:** right-click a haven → “Adjust look…”. Every click on style, color or opacity shows on the haven at once. More options are under [look in detail](#look-in-detail).
 
 ## Settings
 
@@ -63,7 +65,12 @@ These are the defaults for all havens. Whatever you set on a single haven takes 
 Right-click a haven:
 
 - **Sort by → Last played**: what you started last is on top. For Steam shortcuts Steam's own record counts as well.
-- **Show game covers**: large covers instead of icons. The pictures come from Steam's cache on your PC; without a cover the icon stays. Right-click a game → “Choose your own cover…” to set a picture yourself, for example for games that are not from Steam.
+- **Show game covers**: large covers instead of icons. The pictures come
+  - for Steam games from Steam's cache on your PC,
+  - for Epic games from the Epic Games Launcher (the picture is downloaded once from Epic),
+  - otherwise as a cover that DeskHaven paints from the program icon.
+- **Search missing covers online (Steam)**: for games of other launchers. Off by default; only the game name is sent to Steam, and only an exact title match counts.
+- **Choose your own cover…** (right-click a game): your own picture always wins.
 
 ## Color matching the wallpaper
 
@@ -83,7 +90,7 @@ If genre detection is checked, game names or Steam IDs are sent to Steam and Ste
 
 ### Media player
 
-Menu → “New media player”. Shows and controls whatever runs through the Windows media controls, for example Spotify, YouTube in the browser or VLC. No sign-in needed.
+Menu → “New media player”. Shows and controls whatever runs through the Windows media controls, for example Spotify, YouTube in the browser or VLC. No sign-in needed. Build its look from single parts by right-click, or take a preset (see [look in detail](#look-in-detail)).
 
 ### Calendar
 
@@ -97,34 +104,78 @@ Connect Google Calendar:
 
 > This address is like a password: do not share it or show it in screenshots. DeskHaven stores it encrypted on this PC only.
 
-### Inbox, clock, note, system
+### Inbox and note
 
 Menu → “More widgets”.
 
 ![Inbox, clock, system values, note and a games haven with covers](images-en/new.png)
 
 - **Inbox**: lists what arrived in Downloads and on the desktop in the last 7 days and suggests a haven. Nothing moves without a click, and the last move can be undone. “✕” hides an entry.
-- **Clock**: time and date. Right-click for seconds, a world clock with more cities and “Convert a time” (e.g. 14:00 in Los Angeles = when for you). Drag the window larger for more rows.
 - **Note**: just type, it is saved.
-- **System**: processor and memory load, free space on the system drive. Temperatures are not shown.
 
-## New: customizing and nesting
+### Clock and countdown
 
-- **Title, alignment, tabs** (right-click): title always, on hover or never; content left, centered or right; add, rename and remove your own tabs.
-- **Clock**: time zones such as UTC, CET, PT or ET, converter, clock face, weight, font, accent color, seconds, date, 12-hour mode.
-- **Countdown**: enter date, time and zone of a release and DeskHaven counts down.
-- **System**: pick each value (processor, memory, graphics card, temperatures, network, uptime, drives). CPU temperature needs HWiNFO with Gadget reporting; GPU temperature comes from the NVIDIA driver.
-- **Volume mixer** (horizontal or vertical faders, click a name to mute) and **Audio output** (click to switch the default device).
-- **Customize look**: scroll bar designs with their own color, player designs, bar designs.
-- **Game covers** outside Steam: Epic's picture (downloaded once from Epic), otherwise one painted from the program icon. Your own picture wins.
-- **Combo haven**: several widgets and folders in one window, side by side or stacked, with draggable dividers.
-- **FPS** (system widget): right-click → “Set up FPS”. After you agree, DeskHaven downloads Intel's PresentMon and adds your account to the group “Performance Log Users” once (admin rights); then sign out and back in. Nothing is injected into games.
-- **Covers for other launchers**: right-click → “Search missing covers online (Steam)”. Off by default; only the game name is sent to Steam.
-- **Sections of a combo haven**: right-click a section for its own settings.
-- **Player building blocks**: choose cover shape, arrangement, text alignment, buttons, progress bar, artist and source one by one; the presets Classic, Slim, Poster, Record and Segments set them all at once.
-- **Studio style**: dark panel with a floating title; each mixer fader and system value gets its own color.
-- **Own colors**: right-click a mixer fader or system value → “Color”. Works in every style; in the mixer the color stays with the program.
-- **Sub-havens**: folders open in place; Backspace or the button at the bottom left goes back.
+![Clocks in four styles and two countdowns](images-en/clock.png)
+
+**Clock**, by right-click:
+
+- **Clock face**: classic, stacked or analog. Plus font weight, font, accent color, seconds, date and a 12-hour display with AM/PM.
+- **Time zones**: named the way game announcements name them, such as UTC, CET, PT, ET or JST. DeskHaven accounts for daylight saving time itself.
+- **Convert a time**: enter a time and zone, for example 14:00 PT, and below it shows when that is for you.
+
+Drag the window larger for more rows.
+
+**Countdown**: menu → “More widgets” → “Countdown”. Enter the name, date, time and the time zone of the announcement, and DeskHaven counts down. To edit, right-click → “Change release…”.
+
+### System
+
+Right-click → “Values shown”: processor, memory, graphics card, GPU temperature, CPU temperature, FPS, network, uptime and each drive on its own. “Bar style” picks wide bars, segments, a fine line or rings.
+
+- **GPU temperature**: comes straight from the driver on NVIDIA. On other graphics cards, use HWiNFO as for the CPU.
+- **CPU temperature**: needs HWiNFO. In its sensor window, right-click the value and share it for “Gadget”. Right-click in the widget → “Get HWiNFO (for CPU temperature)…” opens the download page.
+- **FPS**: right-click → “Set up FPS…”.
+  - After you agree, DeskHaven downloads Intel's PresentMon and adds your account to the group “Performance Log Users” once, with admin rights. Then sign out of Windows and back in once.
+  - It counts the frames of the program in front. Nothing is injected into games.
+  - PresentMon only runs while the FPS are on screen.
+
+### Volume mixer and audio output
+
+![Studio style: mixer lying and upright, system values, player, programs and audio output](images-en/studio.png)
+
+- **Volume mixer**:
+  - One fader for everything and one per program that is playing sound, on other output devices too.
+  - Click a name to mute it. By right-click the faders lie or stand upright.
+- **Audio output**: lists the playback devices. A click makes one the default.
+
+**Own colors**: right-click a fader or system value → “Color”. Works in every style; in the mixer the color stays with the program.
+
+## Combo haven
+
+Menu → “More widgets” → “Combo haven (several sections)”. Several widgets and folders share one window.
+
+![Combo havens side by side and stacked, sub-havens below](images-en/combo.png)
+
+- **Right-click → “Add section”**: folder, player, clock, countdown, system, mixer, audio output, calendar, note or inbox.
+- **Arranging sections**: side by side or stacked. Drag the dividers with the mouse.
+- **Right-click inside a section**: shows that section's own settings, for example the time zones of its clock or its bars.
+
+## Sub-havens
+
+Right-click → “Open folders inside the haven”: subfolders show as a tile with a preview and open inside the haven. The button at the bottom left or Backspace goes back. “New sub-haven” creates a subfolder right away.
+
+## Look in detail
+
+Right-click a haven:
+
+- **Title**: always shown, only on hover, or no title. Without a title, move the haven by dragging a free spot.
+- **Alignment**: content left, centered or right.
+- **New tab / Remove tab…**: add tabs directly and remove them again. Removed tabs can be restored like havens.
+
+In “Adjust look…” as well:
+
+- **Scroll bar**: fine, wide, square, round or invisible, in a color of your choice.
+- **Player**: cover shape, arrangement, text alignment, buttons, progress bar, artist and source one by one. The presets Classic, Slim, Poster, Record and Segments set them all at once.
+- **Bar style**: for system values and the mixer.
 
 ## Uninstall
 
