@@ -287,6 +287,7 @@ public partial class FenceWindow : Window
         Resources["ScrollThin"] = thin;
         Resources["ScrollWide"] = wide;
         Resources["ScrollCorner"] = new CornerRadius(corner);
+        Resources["ScrollBarWidth"] = Config.ScrollStyle == "None" ? 0.0 : 12.0;
         if (Config.ScrollColor is not { } hex) return;
         var color = FenceLook.ParseColor(hex, Colors.Gray);
         SolidColorBrush Shade(byte alpha) => new(Color.FromArgb(alpha, color.R, color.G, color.B));
@@ -311,8 +312,42 @@ public partial class FenceWindow : Window
         TitleArea.Height = own ? double.NaN : height;
         TitleArea.VerticalAlignment = own ? VerticalAlignment.Stretch : bottom ? VerticalAlignment.Bottom : VerticalAlignment.Top;
         // floating over icons it needs its own backing
-        TitleArea.Background = own ? Brushes.Transparent : new SolidColorBrush(Color.FromArgb(0xE0, EffColor.R, EffColor.G, EffColor.B));
+        TitleArea.Background = Brushes.Transparent;
+        _titleBacking ??= NewTitleBacking();
+        _titleBacking.Visibility = own ? Visibility.Collapsed : Visibility.Visible;
+        if (!own)
+        {
+            double r = Math.Max(0, _look.Outer.TopLeft - _look.BorderThickness.Top);
+            _titleBacking.CornerRadius = bottom ? new CornerRadius(0, 0, r, r) : new CornerRadius(r, r, 0, 0);
+            _titleBacking.Background = Backing(_look.Background, EffColor);
+        }
         TitleArea.Visibility = own || (Config.TitleMode == "Hover" && IsMouseOver) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    Border? _titleBacking;
+
+    Border NewTitleBacking()
+    {
+        var b = new Border { IsHitTestVisible = false };
+        TitleArea.Children.Insert(0, b);
+        return b;
+    }
+
+    /// <summary>The haven's own background, nearly opaque so icons below the floating title do not show through.</summary>
+    static Brush Backing(Brush surface, Color fallback)
+    {
+        static Color Up(Color c) => Color.FromArgb(Math.Max(c.A, (byte)0xE0), c.R, c.G, c.B);
+        switch (surface)
+        {
+            case SolidColorBrush s when s.Color.A > 0:
+                return new SolidColorBrush(Up(s.Color));
+            case GradientBrush g:
+                var copy = g.Clone();
+                foreach (var stop in copy.GradientStops) stop.Color = Up(stop.Color);
+                return copy;
+            default:
+                return new SolidColorBrush(Up(fallback));
+        }
     }
 
     /// <summary>Without a fixed title the haven is moved by dragging any free area.</summary>

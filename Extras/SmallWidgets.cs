@@ -193,7 +193,7 @@ internal sealed class SystemView : ScrollViewer, IDisposable
                 break;
             default:
                 var d = new DriveInfo(id[6..]);
-                if (d.IsReady) meter.Set(100.0 * (d.TotalSize - d.AvailableFreeSpace) / d.TotalSize, L.F("{0} GB frei", (d.AvailableFreeSpace / GB).ToString("0")));
+                if (d.IsReady && d.TotalSize > 0) meter.Set(100.0 * (d.TotalSize - d.AvailableFreeSpace) / d.TotalSize, L.F("{0} GB frei", (d.AvailableFreeSpace / GB).ToString("0")));
                 else meter.Set(0, "–");
                 break;
         }

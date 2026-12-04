@@ -134,6 +134,16 @@ internal static class Audio
     static IMMDevice? DefaultDevice() =>
         ((IMMDeviceEnumerator)new Enumerator()).GetDefaultAudioEndpoint(Render, Multimedia, out var d) == 0 ? d : null;
 
+    /// <summary>Every active playback device: a program may be sent to another one than the default.</summary>
+    static IEnumerable<IMMDevice> ActiveDevices()
+    {
+        var all = (IMMDeviceEnumerator)new Enumerator();
+        if (all.EnumAudioEndpoints(Render, DeviceActive, out var devices) != 0) yield break;
+        devices.GetCount(out var count);
+        for (int i = 0; i < count; i++)
+            if (devices.Item(i, out var d) == 0) yield return d;
+    }
+
     static T Activate<T>(IMMDevice device)
     {
         var iid = typeof(T).GUID;
@@ -183,17 +193,21 @@ internal static class Audio
         master.GetMasterVolumeLevelScalar(out var level);
         master.GetMute(out var muted);
         list.Add(new Channel("", L.T("Gesamt"), level, muted));
-        foreach (var (id, name, volume) in Sessions(device))
-        {
-            if (list.Any(c => c.Id == id)) continue;
-            volume.GetMasterVolume(out var v);
-            volume.GetMute(out var m);
-            list.Add(new Channel(id, name, v, m));
-        }
+        var seen = new HashSet<int>();
+        foreach (var d in ActiveDevices())
+            foreach (var (id, name, volume) in Sessions(d, seen))
+            {
+                if (list.Any(c => c.Id == id)) continue;
+                volume.GetMasterVolume(out var v);
+                volume.GetMute(out var m);
+                list.Add(new Channel(id, name, v, m));
+            }
+        // a process id is given out again later: forget the programs that are gone
+        foreach (var gone in Names.Keys.Where(pid => !seen.Contains(pid)).ToList()) Names.Remove(gone);
         return list;
     }
 
-    static IEnumerable<(string Id, string Name, ISimpleAudioVolume Volume)> Sessions(IMMDevice device)
+    static IEnumerable<(string Id, string Name, ISimpleAudioVolume Volume)> Sessions(IMMDevice device, HashSet<int>? seen = null)
     {
         if (Activate<IAudioSessionManager2>(device).GetSessionEnumerator(out var sessions) != 0) yield break;
         sessions.GetCount(out var count);
@@ -207,6 +221,7 @@ internal static class Audio
             else
             {
                 s.GetProcessId(out var pid);
+                seen?.Add(pid);
                 try
                 {
                     if (!Names.TryGetValue(pid, out var known))
@@ -243,12 +258,13 @@ internal static class Audio
             if (mute is { } m) master.SetMute(m, ref context);
             return;
         }
-        foreach (var (sid, _, volume) in Sessions(device))
-        {
-            if (sid != id) continue; // a program may hold several sessions
-            if (level is { } l) volume.SetMasterVolume(l, ref context);
-            if (mute is { } m) volume.SetMute(m, ref context);
-        }
+        foreach (var d in ActiveDevices())
+            foreach (var (sid, _, volume) in Sessions(d))
+            {
+                if (sid != id) continue; // a program may hold several sessions
+                if (level is { } l) volume.SetMasterVolume(l, ref context);
+                if (mute is { } m) volume.SetMute(m, ref context);
+            }
     }
 }
 
@@ -305,6 +321,7 @@ internal sealed class MixerView : ScrollViewer, IDisposable
     void Build(List<Channel> channels, bool studio)
     {
         _rows.Clear();
+        var used = new HashSet<int>();
         bool upright = _config.MixerUpright;
         var panel = new StackPanel { Orientation = upright ? Orientation.Horizontal : Orientation.Vertical, Margin = new Thickness(10, 2, 12, 8) };
         if (upright) panel.HorizontalAlignment = HorizontalAlignment.Center;
@@ -356,7 +373,7 @@ internal sealed class MixerView : ScrollViewer, IDisposable
                 row.Children.Add(slider);
             }
             var key = c.Id.Length == 0 ? "master" : c.Id;
-            FenceLook.ColorRow(row, _config, key, studio, _rows.Count, upright);
+            FenceLook.ColorRow(row, _config, key, studio, ColorSlot(key, used), upright);
             row.Background = Brushes.Transparent; // the whole row answers a right click
             row.Tag = new FenceLook.ColorKey(key, c.Name);
             if (studio)
@@ -374,6 +391,26 @@ internal sealed class MixerView : ScrollViewer, IDisposable
             _rows[id] = (slider, value, name);
         }
         Content = panel;
+    }
+
+    /// <summary>
+    /// Studio color of a channel: taken from its name, so it stays when other programs come and go.
+    /// Only if two names meet on one color does the later one move on to the next free color.
+    /// </summary>
+    static int ColorSlot(string key, HashSet<int> used)
+    {
+        int slot = key == "master" ? 0 : 1 + (int)(StableHash(key) % 7);
+        for (int i = 0; i < 7 && slot != 0 && used.Contains(slot); i++) slot = 1 + slot % 7;
+        used.Add(slot);
+        return slot;
+    }
+
+    /// <summary>The same number for the same name in every run (string.GetHashCode changes per run).</summary>
+    static uint StableHash(string s)
+    {
+        uint h = 2166136261;
+        foreach (var ch in s.ToLowerInvariant()) h = (h ^ ch) * 16777619;
+        return h;
     }
 
     sealed class Minus : System.Windows.Data.IValueConverter
