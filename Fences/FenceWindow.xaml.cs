@@ -1538,12 +1538,33 @@ public partial class FenceWindow : Window
     {
         if (WidgetHost.Content is not ComboView combo) return;
         var section = new FenceConfig { Widget = kind };
-        if (kind != "") { combo.Add(section); return; }
+        if (kind != "") { combo.Add(section); MakeRoom(section); return; }
         _manager.PickSectionFolder(this, FenceManager.Root, folder =>
         {
             section.Tabs.Add(new FenceTab { Title = Path.GetFileName(folder), Folder = folder });
             combo.Add(section);
+            MakeRoom(section);
         });
+    }
+
+    /// <summary>
+    /// A combo haven grows when a section is added, so the new one is not squeezed in or cut off at the edge.
+    /// </summary>
+    void MakeRoom(FenceConfig added)
+    {
+        if (_hwnd == IntPtr.Zero || _parked || _shownCollapsed || !string.IsNullOrEmpty(Config.Dock) || Config.Sections.Count < 2) return;
+        var r = GetRect();
+        var center = new POINT { X = (r.Left + r.Right) / 2, Y = (r.Top + r.Bottom) / 2 };
+        double scale = DesktopLayer.ScaleAt(center, out var wa);
+        int extra = (int)(Math.Clamp(added.Weight * 100, 120, 260) * scale);
+        int w = r.Right - r.Left, h = r.Bottom - r.Top;
+        if (Config.SectionsStacked) h = Math.Max(h, Math.Min(h + extra, wa.Bottom - wa.Top));
+        else w = Math.Max(w, Math.Min(w + extra, wa.Right - wa.Left));
+        int x = Math.Max(wa.Left, Math.Min(r.Left, wa.Right - w));
+        int y = Math.Max(wa.Top, Math.Min(r.Top, wa.Bottom - h));
+        SetWindowPos(_hwnd, IntPtr.Zero, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+        CaptureBounds();
+        _manager.SaveSoon();
     }
 
     /// <summary>After a section's folder was renamed outside DeskHaven.</summary>

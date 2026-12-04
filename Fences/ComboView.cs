@@ -258,8 +258,14 @@ internal sealed class ComboView : Grid, IDisposable
         return null;
     }
 
+    /// <summary>The new section gets as much room as the others have on average.</summary>
     public void Add(FenceConfig section)
     {
+        if (_parts.Count > 0 && _parts.All(p => Size(p.Host) > 0))
+        {
+            StoreSizes();
+            section.Weight = Math.Round(_config.Sections.Average(s => s.Weight), 3);
+        }
         _config.Sections.Add(section);
         Build();
         _manager.SaveSoon();

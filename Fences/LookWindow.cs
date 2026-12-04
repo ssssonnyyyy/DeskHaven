@@ -63,7 +63,23 @@ internal sealed class LookWindow : Window
         Resources.Add(typeof(ScrollBar), StudioControls.ScrollBar);
         SourceInitialized += (_, _) => StudioControls.DarkTitle(this);
         Content = new ScrollViewer { Content = _panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        // The window changes its height with the page: it must not grow past the screen, or it cannot be scrolled.
+        SizeChanged += (_, _) => KeepOnScreen();
         Build();
+    }
+
+    /// <summary>No taller than the work area of the screen it is on, and moved up if it hangs below.</summary>
+    void KeepOnScreen()
+    {
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero || !NativeMethods.GetWindowRect(hwnd, out var r)) return;
+        var top = new NativeMethods.POINT { X = (r.Left + r.Right) / 2, Y = r.Top + 10 }; // the title bar is always visible
+        double scale = DesktopLayer.ScaleAt(top, out var wa);
+        double max = (wa.Bottom - wa.Top) / scale;
+        if (Math.Abs(MaxHeight - max) > 0.5) MaxHeight = max; // sizes the window again, which comes back here
+        int y = Math.Max(wa.Top, Math.Min(r.Top, wa.Bottom - (r.Bottom - r.Top)));
+        if (y != r.Top)
+            NativeMethods.SetWindowPos(hwnd, IntPtr.Zero, r.Left, y, 0, 0, NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE);
     }
 
     GlobalSettings S => _manager.Settings;

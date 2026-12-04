@@ -2,6 +2,13 @@
 
 [English below](#changes-english)
 
+## Unveröffentlicht
+
+### Behoben
+
+- **Haven einrichten**: Das Fenster konnte unten über den Bildschirm hinausragen und ließ sich dann nicht scrollen.
+- **Kombi-Haven**: Ein neuer Bereich wurde hineingequetscht oder war nicht zu sehen. Jetzt wächst das Haven mit.
+
 ## 0.2.0 – 4. Dezember 2026
 
 ### Neu
@@ -112,6 +119,13 @@ Version 0.1.7 wurde nicht veröffentlicht; alles daraus steckt in 0.1.8.
 ---
 
 # Changes (English)
+
+## Unreleased
+
+### Fixed
+
+- **Set up haven**: the window could reach below the screen and then could not be scrolled.
+- **Combo haven**: a new section was squeezed in or not visible. The haven now grows with it.
 
 ## 0.2.0 – December 4, 2026
 
