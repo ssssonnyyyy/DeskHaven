@@ -38,7 +38,7 @@ A haven is a window on the desktop that shows a folder inside `DeskHaven` in you
 | Look, sort order, lock, rename | Right-click the haven |
 | Bring back a removed haven | Menu next to the clock → “Restore removed DeskHavens” |
 
-**Attaching:** Havens snap to each other, take on a similar height or width, and then move together. To separate them, click the chain icon in the title bar (appears on hover) or drag one out while holding Alt.
+**Attaching:** Havens snap to each other, take on a similar height or width, and then move together. To separate them, click the chain icon in the title bar (appears on hover), right-click → "Detach from neighbours" (works for widgets without a title too), or drag one out while holding Alt. A detached haven stays detached while it touches others.
 
 **Grid:** The tray menu next to the clock, or a right-click on a haven → "Arrange on grid…" starts the edit mode. The desktop dims a little and shows the grid cells. A haven you move hops from cell to cell; pull an edge and it grows or shrinks by whole cells, depending on how far you pull.
 

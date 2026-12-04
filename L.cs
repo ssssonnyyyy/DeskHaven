@@ -270,6 +270,8 @@ internal static class L
         ["Bilder"] = "Images", ["Dokumente"] = "Documents", ["Videos"] = "Videos", ["Musik & Audio"] = "Music & Audio",
         ["Archive"] = "Archives", ["3D & CAD"] = "3D & CAD", ["Code & Projekte"] = "Code & Projects", ["Installer"] = "Installers",
         ["Ordner"] = "Folders", ["Weitere Dateien"] = "More files",
+        ["Wieder mit Nachbarn verbinden"] = "Connect to neighbours again",
+        ["Von Nachbarn lösen (allein verschieben)"] = "Detach from neighbours (move alone)",
         ["Bearbeitungsmodus"] = "Edit mode",
         ["Ziehe Havens und Widgets: Sie springen von Zelle zu Zelle. Ziehst du am Rand, wächst oder schrumpft ein Haven um ganze Zellen."] = "Drag havens and widgets: they hop from cell to cell. Pull an edge and a haven grows or shrinks by whole cells.",
         ["Zellengröße"] = "Cell size",

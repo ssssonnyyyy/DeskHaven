@@ -26,7 +26,7 @@ public partial class FenceWindow : Window
               CmdNewFence = 0x8005, CmdRemoveFence = 0x8006, CmdLock = 0x8007, CmdCollapse = 0x8008,
               CmdDetachTab = 0x8009, CmdSettings = 0x800A, CmdLabels = 0x800B, CmdCustomColor = 0x800C,
               CmdColorDefault = 0x800D, CmdStyleDefault = 0x800E, CmdOpacityDefault = 0x800F, CmdIconDefault = 0x8010,
-              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C, CmdPickCover = 0x801D, CmdClearCover = 0x801E, CmdLookPanel = 0x801F, CmdSeconds = 0x8020, CmdConverter = 0x8021, CmdZoneBase = 0x8600, CmdAddTab = 0x8030, CmdRemoveTab = 0x8031, CmdAlignLeft = 0x8032, CmdAlignCenter = 0x8033, CmdAlignRight = 0x8034, CmdTitleAlways = 0x8035, CmdTitleHover = 0x8036, CmdTitleNone = 0x8037, CmdNewCountdown = 0x8038, CmdGetHwInfo = 0x803C, CmdBlockBase = 0x8750, CmdBarBase = 0x87A0, CmdNewMixer = 0x803D, CmdNewDevices = 0x803E, CmdNewCombo = 0x8041, CmdOpenInside = 0x8042, CmdNewSubHaven = 0x8043, CmdRemoveSection = 0x8044, CmdStacked = 0x8045, CmdSideBySide = 0x8046, CmdSectionFolder = 0x8047, CmdFpsSetup = 0x8048, CmdOnlineCovers = 0x8049, CmdGridEditor = 0x804A, CmdPlayerBase = 0x8800, CmdChannelBase = 0x8900, CmdChannelCustom = 0x8940, CmdChannelReset = 0x8941, CmdSectionBase = 0x87C0, CmdMixerLying = 0x803F, CmdMixerUpright = 0x8040, CmdEditCountdown = 0x8039, CmdNoDate = 0x803A, Cmd12h = 0x803B, CmdClockLayout = 0x8700, CmdClockWeight = 0x8710, CmdClockFont = 0x8720, CmdClockAccent = 0x8730,
+              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C, CmdPickCover = 0x801D, CmdClearCover = 0x801E, CmdLookPanel = 0x801F, CmdSeconds = 0x8020, CmdConverter = 0x8021, CmdZoneBase = 0x8600, CmdAddTab = 0x8030, CmdRemoveTab = 0x8031, CmdAlignLeft = 0x8032, CmdAlignCenter = 0x8033, CmdAlignRight = 0x8034, CmdTitleAlways = 0x8035, CmdTitleHover = 0x8036, CmdTitleNone = 0x8037, CmdNewCountdown = 0x8038, CmdGetHwInfo = 0x803C, CmdBlockBase = 0x8750, CmdBarBase = 0x87A0, CmdNewMixer = 0x803D, CmdNewDevices = 0x803E, CmdNewCombo = 0x8041, CmdOpenInside = 0x8042, CmdNewSubHaven = 0x8043, CmdRemoveSection = 0x8044, CmdStacked = 0x8045, CmdSideBySide = 0x8046, CmdSectionFolder = 0x8047, CmdFpsSetup = 0x8048, CmdOnlineCovers = 0x8049, CmdGridEditor = 0x804A, CmdLinkToggle = 0x804B, CmdPlayerBase = 0x8800, CmdChannelBase = 0x8900, CmdChannelCustom = 0x8940, CmdChannelReset = 0x8941, CmdSectionBase = 0x87C0, CmdMixerLying = 0x803F, CmdMixerUpright = 0x8040, CmdEditCountdown = 0x8039, CmdNoDate = 0x803A, Cmd12h = 0x803B, CmdClockLayout = 0x8700, CmdClockWeight = 0x8710, CmdClockFont = 0x8720, CmdClockAccent = 0x8730,
               CmdOpacityBase = 0x8100, CmdStyleBase = 0x8200, CmdColorBase = 0x8300, CmdIconBase = 0x8400,
               CmdSortBase = 0x8500;
 
@@ -1007,8 +1007,9 @@ public partial class FenceWindow : Window
         else Undock();
         if (group.Count == 0)
         {
-            Config.Detached = false; // moved: it may connect again where it lands
-            if (S.SnapToFences && !_manager.GridActive && !_shownCollapsed && string.IsNullOrEmpty(Config.Dock))
+            // A detached haven stays detached while it touches others; dropped on its own, it may connect again later.
+            if (!_manager.HasNeighbour(this)) Config.Detached = false;
+            if (S.SnapToFences && !Config.Detached && !_manager.GridActive && !_shownCollapsed && string.IsNullOrEmpty(Config.Dock))
             {
                 var r = _manager.MatchNeighbourSize(this, GetRect());
                 SetWindowPos(_hwnd, IntPtr.Zero, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -1616,6 +1617,8 @@ public partial class FenceWindow : Window
             options.Select((o, i) => new MenuEntry(command + i, L.T(o.Name), current == o.Id)).ToList();
 
         bool removeBlocked = Config.Locked && S.DeleteProtection;
+        // Also here, not only as the chain in the title: havens without a visible title have no chain.
+        bool linkable = S.SnapToFences && !Config.Locked && (Config.Detached || _manager.HasNeighbour(this));
         var custom = new List<MenuEntry>
         {
             new(CmdCollapse, L.T("Einklappen (Doppelklick auf Titel)"), Config.Collapsed),
@@ -1636,6 +1639,9 @@ public partial class FenceWindow : Window
             MenuEntry.Separator,
             new(CmdRenameFence, Config.Tabs.Count > 1 ? L.T("Tab umbenennen") : Config.IsWidget ? L.T("Widget umbenennen") : L.T("DeskHaven umbenennen")),
         };
+        if (linkable)
+            custom.Insert(custom.FindIndex(m => m.Id == CmdLock) + 1,
+                new(CmdLinkToggle, Config.Detached ? L.T("Wieder mit Nachbarn verbinden") : L.T("Von Nachbarn lösen (allein verschieben)")));
         if (Config.Widget == "Combo")
         {
             var kinds = ComboView.Kinds.Select((k, i) => new MenuEntry(CmdSectionBase + i, L.T(k.Name))).ToList();
@@ -1791,6 +1797,7 @@ public partial class FenceWindow : Window
             case CmdCollapse: ToggleCollapsed(); break;
             case CmdLock: SetLocked(!Config.Locked); break;
             case CmdGridEditor: _manager.OpenGridEditor(); break;
+            case CmdLinkToggle: LinkButton_Click(this, new RoutedEventArgs()); break;
             case CmdEdgeDock:
                 Config.NoEdgeDock = !Config.NoEdgeDock;
                 if (Config.NoEdgeDock) Undock();

@@ -38,7 +38,7 @@ Ein Haven ist ein Fenster auf dem Desktop, das einen Ordner unter `DeskHaven` in
 | Aussehen, Sortierung, Sperren, Umbenennen | Rechtsklick auf das Haven |
 | Entferntes Haven zurückholen | Menü neben der Uhr → „Entfernte DeskHavens wiederherstellen“ |
 
-**Verbinden:** Havens rasten aneinander ein, übernehmen dabei eine ähnliche Höhe oder Breite und bewegen sich dann gemeinsam. Zum Trennen auf das Kettensymbol in der Titelleiste klicken (erscheint beim Darüberfahren) oder ein Haven mit gedrückter Alt-Taste herausziehen.
+**Verbinden:** Havens rasten aneinander ein, übernehmen dabei eine ähnliche Höhe oder Breite und bewegen sich dann gemeinsam. Zum Trennen auf das Kettensymbol in der Titelleiste klicken (erscheint beim Darüberfahren), Rechtsklick → „Von Nachbarn lösen“ wählen (geht auch bei Widgets ohne Titel) oder ein Haven mit gedrückter Alt-Taste herausziehen. Ein gelöstes Haven bleibt gelöst, solange es andere berührt.
 
 **Raster:** Menü neben der Uhr oder Rechtsklick auf ein Haven → „Anordnen mit Raster…“ startet den Bearbeitungsmodus. Der Desktop wird etwas abgedunkelt und zeigt die Rasterzellen. Beim Verschieben springt ein Haven von Zelle zu Zelle; ziehst du am Rand, wächst oder schrumpft es um ganze Zellen, je nachdem, wie weit du ziehst.
 

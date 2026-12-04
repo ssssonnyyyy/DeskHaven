@@ -8,6 +8,11 @@
 
 - **Anordnen mit Raster**: ein Bearbeitungsmodus, der den Desktop leicht abdunkelt und ein Raster zeigt. Havens und Widgets springen beim Verschieben von Zelle zu Zelle und wachsen oder schrumpfen am Rand um ganze Zellen. Zellengröße und Abstand sind einstellbar, „Alle ans Raster ausrichten“ ordnet alles auf einmal (mit Rückgängig). Auf Wunsch rastet alles auch danach weiter ein.
 
+### Behoben
+
+- Havens rasten am äußeren Bildschirmrand ein und lassen sich nicht mehr hinausschieben oder hinausziehen, auch wenn das Einklappen am Rand aus ist.
+- **Verbindung lösen**: Widgets ohne sichtbaren Titel ließen sich nicht von ihren Nachbarn lösen; jetzt geht das auch per Rechtsklick. Ein gelöstes Haven verband sich nach dem kleinsten Verschieben wieder.
+
 ## 0.1.8 – 4. Dezember 2026
 
 Version 0.1.7 wurde nicht veröffentlicht; alles daraus steckt in 0.1.8.
@@ -96,6 +101,11 @@ Version 0.1.7 wurde nicht veröffentlicht; alles daraus steckt in 0.1.8.
 ### New
 
 - **Arrange on grid**: an edit mode that dims the desktop a little and shows a grid. Havens and widgets hop from cell to cell when moved and grow or shrink by whole cells at their edges. Cell size and gap can be set, "Align everything to the grid" arranges it all at once (with undo). Optionally, everything keeps snapping afterwards.
+
+### Fixed
+
+- Havens snap to the outer screen edges and can no longer be pushed or resized past them, also with folding at the edge turned off.
+- **Detaching**: widgets without a visible title could not be detached from their neighbours; this now also works by right-click. A detached haven connected again after the smallest move.
 
 ## 0.1.8 – December 4, 2026
 
