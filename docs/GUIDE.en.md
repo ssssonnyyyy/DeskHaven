@@ -38,7 +38,7 @@ A haven is a window on the desktop that shows a folder inside `DeskHaven` in you
 | Look, sort order, lock, rename | Right-click the haven |
 | Bring back a removed haven | Menu next to the clock → “Restore removed DeskHavens” |
 
-**Attaching:** Havens snap to each other, take on a similar height or width, and then move together. To separate them, click the chain icon in the title bar (appears on hover), right-click → "Detach from neighbours" (works for widgets without a title too), or drag one out while holding Alt. A detached haven stays detached while it touches others.
+**Attaching:** Havens snap to each other, take on a similar height or width, and then move together. To separate them, click the chain icon in the title bar (appears on hover), right-click → "Detach from neighbours"; on widgets without a title the chain shows on the connected edge when you hover, or drag one out while holding Alt. A detached haven stays detached while it touches others.
 
 **Grid:** The tray menu next to the clock, or a right-click on a haven → "Arrange on grid…" starts the edit mode. The desktop dims a little and shows the grid cells. A haven you move hops from cell to cell; pull an edge and it grows or shrinks by whole cells, depending on how far you pull.
 
@@ -140,6 +140,10 @@ Drag the window larger for more rows.
 ### System
 
 Right-click → “Values shown”: processor, memory, graphics card, GPU temperature, CPU temperature, FPS, network, uptime and each drive on its own. “Bar style” picks wide bars, segments, a fine line or rings.
+
+**Arranging**: right-click → “Arrange values…”. The values get a frame and can be dragged to where you want them, in every style and bar style. “Done” ends arranging.
+
+![Arranging values in the Square, Rounded with rings, Crystal, Candy and Studio styles](images-en/system-arrange.png)
 
 - **GPU temperature**: comes straight from the driver on NVIDIA. On other graphics cards, use HWiNFO as for the CPU.
 - **CPU temperature**: needs HWiNFO. In its sensor window, right-click the value and share it for “Gadget”. Right-click in the widget → “Get HWiNFO (for CPU temperature)…” opens the download page.

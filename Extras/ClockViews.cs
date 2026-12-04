@@ -130,6 +130,8 @@ internal sealed class ClockView : DockPanel, IDisposable
         bool boldH = _config.ClockWeight is "BoldHours" or "Bold", boldM = _config.ClockWeight is "BoldMinutes" or "Bold";
         _hours = Part(48, boldH, false);
         _minutes = Part(48, boldM, true);
+        WidgetUi.SteadyDigits(_hours, 2);
+        WidgetUi.SteadyDigits(_minutes, 2);
         var panel = new StackPanel
         {
             Orientation = stacked ? Orientation.Vertical : Orientation.Horizontal,
@@ -144,6 +146,7 @@ internal sealed class ClockView : DockPanel, IDisposable
             if (!stacked) panel.Children.Add(Colon());
             _seconds = Part(stacked ? 22 : 48, false, false);
             _seconds.Opacity = 0.7;
+            WidgetUi.SteadyDigits(_seconds, 2);
             panel.Children.Add(_seconds);
         }
         if (_config.Clock12h)
@@ -316,6 +319,8 @@ internal sealed class CountdownView : Grid, IDisposable
         }
         var panel = new StackPanel();
         panel.Children.Add(_name);
+        // equal-width digits: the countdown in its Viewbox keeps its size every second
+        System.Windows.Documents.Typography.SetNumeralAlignment(_left, FontNumeralAlignment.Tabular);
         panel.Children.Add(_left);
         panel.Children.Add(_when);
         Children.Add(new Viewbox { Child = panel });

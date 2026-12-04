@@ -138,7 +138,7 @@ internal sealed class WelcomeWindow : Window
         _choices.Children.Add(colors);
 
         Head(_choices, "Deckkraft");
-        var slider = new Slider { Minimum = 0, Maximum = 100, Value = S.Opacity, IsSnapToTickEnabled = true, TickFrequency = 1 };
+        var slider = DeskHaven.Extras.PanelSlider.Apply(new Slider { Minimum = 0, Maximum = 100, Value = S.Opacity, IsSnapToTickEnabled = true, TickFrequency = 1 });
         // rebuilding while dragging would take the slider away from the mouse: only the preview follows
         slider.ValueChanged += (_, _) =>
         {

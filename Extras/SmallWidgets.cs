@@ -6,6 +6,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using DeskHaven.Fences;
@@ -19,6 +20,22 @@ internal static class WidgetUi
         var t = new TextBlock { FontSize = size, Opacity = opacity, FontWeight = weight ?? FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis };
         t.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         return t;
+    }
+
+    /// <summary>
+    /// Numbers that change every second keep one width: equal-width digits where the font has them,
+    /// and room for the widest digits, so a clock in a Viewbox does not grow and shrink.
+    /// </summary>
+    public static void SteadyDigits(TextBlock t, int digits)
+    {
+        System.Windows.Documents.Typography.SetNumeralAlignment(t, FontNumeralAlignment.Tabular);
+        var face = new Typeface(t.FontFamily, t.FontStyle, t.FontWeight, t.FontStretch);
+        double widest = 0;
+        for (char c = '0'; c <= '9'; c++)
+            widest = Math.Max(widest, new FormattedText(c.ToString(), CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                face, t.FontSize, Brushes.White, 1.0).WidthIncludingTrailingWhitespace);
+        t.MinWidth = Math.Ceiling(widest * digits);
+        t.TextAlignment = TextAlignment.Center;
     }
 
     /// <summary>A text field drawn like the haven, not as a white Windows box.</summary>
@@ -100,6 +117,14 @@ internal sealed class SystemView : ScrollViewer, IDisposable
     readonly DispatcherTimer _timer;
     long _idle, _total;
 
+    // Arranging: the values can be dragged into a new order.
+    bool _arranging;
+    Panel? _panel;
+    readonly Dictionary<FrameworkElement, string> _ids = new();
+    FrameworkElement? _dragged, _swapped;
+
+    public bool Arranging => _arranging;
+
     public static List<string> Drives() =>
         DriveInfo.GetDrives().Where(d => d.DriveType is DriveType.Fixed or DriveType.Removable && d.IsReady)
             .Select(d => d.Name.TrimEnd('\\')).ToList();
@@ -118,6 +143,7 @@ internal sealed class SystemView : ScrollViewer, IDisposable
     public void Build()
     {
         _meters.Clear();
+        _ids.Clear();
         bool ring = _config.BarStyle == "Ring";
         Panel panel = ring ? new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center } : new StackPanel();
         panel.Margin = new Thickness(12, 0, 14, 10);
@@ -149,9 +175,102 @@ internal sealed class SystemView : ScrollViewer, IDisposable
                 });
             }
             _meters.Add((id, meter));
+            var item = (FrameworkElement)panel.Children[^1];
+            if (_arranging) item = ArrangeFrame(panel, item);
+            _ids[item] = id;
         }
-        Content = panel;
+        _panel = panel;
+        Content = _arranging ? ArrangeBox(panel) : panel;
         Update();
+    }
+
+    /// <summary>Lets the values be dragged into another order, in every design and bar style.</summary>
+    public void StartArranging()
+    {
+        _arranging = true;
+        Build();
+    }
+
+    void StopArranging()
+    {
+        _arranging = false;
+        _dragged = null;
+        Build();
+    }
+
+    /// <summary>A light frame around each value shows that it can be picked up.</summary>
+    FrameworkElement ArrangeFrame(Panel panel, FrameworkElement item)
+    {
+        int at = panel.Children.IndexOf(item);
+        panel.Children.RemoveAt(at);
+        var frame = new Border
+        {
+            Child = item, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF)),
+            Background = new SolidColorBrush(Color.FromArgb(0x10, 0xFF, 0xFF, 0xFF)),
+            Padding = new Thickness(3), Margin = new Thickness(0, 4, 4, 0), Cursor = Cursors.SizeAll,
+        };
+        panel.Children.Insert(at, frame);
+        frame.PreviewMouseLeftButtonDown += (_, e) =>
+        {
+            e.Handled = true; // the haven itself must not move now
+            _dragged = frame;
+            frame.Opacity = 0.55;
+            panel.CaptureMouse(); // the panel, not the value: moving the value in the list would drop the capture
+        };
+        return frame;
+    }
+
+    FrameworkElement ArrangeBox(Panel panel)
+    {
+        panel.MouseMove += (_, e) =>
+        {
+            if (_dragged == null || e.LeftButton != MouseButtonState.Pressed) return;
+            var p = e.GetPosition(panel);
+            var over = panel.Children.OfType<FrameworkElement>().FirstOrDefault(c => _ids.ContainsKey(c)
+                && c.TransformToAncestor(panel).TransformBounds(new Rect(c.RenderSize)).Contains(p));
+            // after a swap the mouse may still be over the value that just moved: wait until it leaves,
+            // otherwise values of different widths would swap back and forth
+            if (over == null || over == _dragged || over == _swapped) { if (over != _swapped) _swapped = null; return; }
+            int to = panel.Children.IndexOf(over);
+            panel.Children.Remove(_dragged);
+            panel.Children.Insert(to, _dragged);
+            _swapped = over;
+        };
+        panel.MouseLeftButtonUp += (_, _) => DropValue(panel);
+        panel.LostMouseCapture += (_, _) => DropValue(panel);
+
+        var done = new Button { Margin = new Thickness(0, 8, 0, 0), Padding = new Thickness(14, 3, 14, 3), HorizontalAlignment = HorizontalAlignment.Center };
+        var doneText = WidgetUi.Text(12, 1);
+        doneText.Text = L.T("Fertig");
+        doneText.SetResourceReference(TextBlock.ForegroundProperty, "PlayForeground");
+        done.Content = doneText;
+        done.SetResourceReference(StyleProperty, "HavenTextButton");
+        done.Click += (_, _) => StopArranging();
+        var hint = WidgetUi.Text(11, 0.7);
+        hint.Text = L.T("Werte an die gewünschte Stelle ziehen.");
+        hint.TextWrapping = TextWrapping.Wrap;
+        hint.HorizontalAlignment = HorizontalAlignment.Center;
+        hint.Margin = new Thickness(12, 4, 12, 0);
+
+        var all = new StackPanel();
+        all.Children.Add(hint);
+        all.Children.Add(panel);
+        all.Children.Add(done);
+        return all;
+    }
+
+    void DropValue(Panel panel)
+    {
+        if (_dragged == null) return;
+        _dragged.Opacity = 1;
+        _dragged = _swapped = null;
+        if (panel.IsMouseCaptured) panel.ReleaseMouseCapture();
+        var order = panel.Children.OfType<FrameworkElement>().Where(_ids.ContainsKey).Select(c => _ids[c]).ToList();
+        if (order.SequenceEqual(_config.SystemBlocks)) return;
+        _config.SystemBlocks.Clear();
+        _config.SystemBlocks.AddRange(order);
+        (Window.GetWindow(this) as FenceWindow)?.SaveLayoutSoon();
     }
 
     void Update()

@@ -26,7 +26,7 @@ public partial class FenceWindow : Window
               CmdNewFence = 0x8005, CmdRemoveFence = 0x8006, CmdLock = 0x8007, CmdCollapse = 0x8008,
               CmdDetachTab = 0x8009, CmdSettings = 0x800A, CmdLabels = 0x800B, CmdCustomColor = 0x800C,
               CmdColorDefault = 0x800D, CmdStyleDefault = 0x800E, CmdOpacityDefault = 0x800F, CmdIconDefault = 0x8010,
-              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C, CmdPickCover = 0x801D, CmdClearCover = 0x801E, CmdLookPanel = 0x801F, CmdSeconds = 0x8020, CmdConverter = 0x8021, CmdZoneBase = 0x8600, CmdAddTab = 0x8030, CmdRemoveTab = 0x8031, CmdAlignLeft = 0x8032, CmdAlignCenter = 0x8033, CmdAlignRight = 0x8034, CmdTitleAlways = 0x8035, CmdTitleHover = 0x8036, CmdTitleNone = 0x8037, CmdNewCountdown = 0x8038, CmdGetHwInfo = 0x803C, CmdBlockBase = 0x8750, CmdBarBase = 0x87A0, CmdNewMixer = 0x803D, CmdNewDevices = 0x803E, CmdNewCombo = 0x8041, CmdOpenInside = 0x8042, CmdNewSubHaven = 0x8043, CmdRemoveSection = 0x8044, CmdStacked = 0x8045, CmdSideBySide = 0x8046, CmdSectionFolder = 0x8047, CmdFpsSetup = 0x8048, CmdOnlineCovers = 0x8049, CmdGridEditor = 0x804A, CmdLinkToggle = 0x804B, CmdPlayerBase = 0x8800, CmdChannelBase = 0x8900, CmdChannelCustom = 0x8940, CmdChannelReset = 0x8941, CmdSectionBase = 0x87C0, CmdMixerLying = 0x803F, CmdMixerUpright = 0x8040, CmdEditCountdown = 0x8039, CmdNoDate = 0x803A, Cmd12h = 0x803B, CmdClockLayout = 0x8700, CmdClockWeight = 0x8710, CmdClockFont = 0x8720, CmdClockAccent = 0x8730,
+              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C, CmdPickCover = 0x801D, CmdClearCover = 0x801E, CmdLookPanel = 0x801F, CmdSeconds = 0x8020, CmdConverter = 0x8021, CmdZoneBase = 0x8600, CmdAddTab = 0x8030, CmdRemoveTab = 0x8031, CmdAlignLeft = 0x8032, CmdAlignCenter = 0x8033, CmdAlignRight = 0x8034, CmdTitleAlways = 0x8035, CmdTitleHover = 0x8036, CmdTitleNone = 0x8037, CmdNewCountdown = 0x8038, CmdGetHwInfo = 0x803C, CmdBlockBase = 0x8750, CmdBarBase = 0x87A0, CmdNewMixer = 0x803D, CmdNewDevices = 0x803E, CmdNewCombo = 0x8041, CmdOpenInside = 0x8042, CmdNewSubHaven = 0x8043, CmdRemoveSection = 0x8044, CmdStacked = 0x8045, CmdSideBySide = 0x8046, CmdSectionFolder = 0x8047, CmdFpsSetup = 0x8048, CmdOnlineCovers = 0x8049, CmdGridEditor = 0x804A, CmdLinkToggle = 0x804B, CmdArrangeBlocks = 0x804C, CmdPlayerBase = 0x8800, CmdChannelBase = 0x8900, CmdChannelCustom = 0x8940, CmdChannelReset = 0x8941, CmdSectionBase = 0x87C0, CmdMixerLying = 0x803F, CmdMixerUpright = 0x8040, CmdEditCountdown = 0x8039, CmdNoDate = 0x803A, Cmd12h = 0x803B, CmdClockLayout = 0x8700, CmdClockWeight = 0x8710, CmdClockFont = 0x8720, CmdClockAccent = 0x8730,
               CmdOpacityBase = 0x8100, CmdStyleBase = 0x8200, CmdColorBase = 0x8300, CmdIconBase = 0x8400,
               CmdSortBase = 0x8500;
 
@@ -449,13 +449,7 @@ public partial class FenceWindow : Window
             return menuResult;
         }
         const int WM_DISPLAYCHANGE = 0x007E, WM_SYSCOMMAND = 0x0112, SC_MINIMIZE = 0xF020, WM_SIZE = 0x0005, SIZE_MINIMIZED = 1;
-        if (msg == WM_WINDOWPOSCHANGING)
-        {
-            DesktopLayer.EnforceBottom(lParam);
-            // The grid of the edit mode must stay below the havens when one of them goes to the bottom.
-            if (_manager.EditMode && (System.Runtime.InteropServices.Marshal.PtrToStructure<WINDOWPOS>(lParam).flags & SWP_NOZORDER) == 0)
-                Dispatcher.BeginInvoke(new Action(_manager.GridToBottom), DispatcherPriority.Background);
-        }
+        if (msg == WM_WINDOWPOSCHANGING) DesktopLayer.EnforceBottom(lParam);
         else if (msg == WM_DISPLAYCHANGE) DisplayChanged();
         else if (msg == DesktopLayer.TaskbarCreatedMessage) DesktopLayer.Attach(hwnd); // Explorer restarted
         // Desktop widgets never minimize (Win+M, "minimize all", shell tricks).
@@ -477,6 +471,8 @@ public partial class FenceWindow : Window
     RECT SavedRect => new() { Left = Config.X, Top = Config.Y, Right = Config.X + Config.Width, Bottom = Config.Y + Config.Height };
 
     internal void Unpark() => _parked = false;
+
+    internal void SaveLayoutSoon() => _manager.SaveSoon();
 
     void DisplayChanged()
     {
@@ -595,16 +591,57 @@ public partial class FenceWindow : Window
     void UpdateLinkButton()
     {
         bool show = S.SnapToFences && !Config.Locked && (Config.Detached || _manager.HasNeighbour(this));
-        LinkButton.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        // Without a visible title the chain sits on the edge where the neighbour is.
+        bool inTitle = TitleArea.Visibility == Visibility.Visible;
+        LinkButton.Visibility = show && inTitle ? Visibility.Visible : Visibility.Collapsed;
+        PlaceEdgeLink(show && !inTitle && IsMouseOver ? _manager.NeighbourSide(this) : null);
         if (!show) return;
         LinkIcon.Data = Geometry.Parse(Config.Detached ? UnlinkedIcon : LinkedIcon);
         LinkButton.ToolTip = Config.Detached ? L.T("Wieder verbinden") : L.T("Verbindung lösen");
+    }
+
+    Button? _edgeLink;
+
+    void PlaceEdgeLink(string? side)
+    {
+        if (side == null)
+        {
+            if (_edgeLink != null) _edgeLink.Visibility = Visibility.Collapsed;
+            return;
+        }
+        if (_edgeLink == null)
+        {
+            _edgeLink = new Button
+            {
+                // a dark round backing of its own: it sits on top of the content, in every design
+                Width = 24, Height = 24, Style = (Style)FindResource("HavenButton"), Tag = new CornerRadius(12),
+                Background = new SolidColorBrush(Color.FromArgb(0xC8, 0x1A, 0x1A, 0x1A)),
+                Content = new System.Windows.Shapes.Path
+                {
+                    Width = 13, Height = 13, Stretch = Stretch.Uniform, StrokeThickness = 1.5,
+                    StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+                },
+            };
+            _edgeLink.Click += LinkButton_Click;
+            Grid.SetRowSpan(_edgeLink, 3);
+            Panel.SetZIndex(_edgeLink, 20);
+            ((Grid)Root.Child).Children.Add(_edgeLink);
+        }
+        var icon = (System.Windows.Shapes.Path)_edgeLink.Content;
+        icon.Data = Geometry.Parse(Config.Detached ? UnlinkedIcon : LinkedIcon);
+        icon.Stroke = Brushes.White;
+        _edgeLink.ToolTip = Config.Detached ? L.T("Wieder verbinden") : L.T("Verbindung lösen");
+        _edgeLink.HorizontalAlignment = side == "Left" ? HorizontalAlignment.Left : side == "Right" ? HorizontalAlignment.Right : HorizontalAlignment.Center;
+        _edgeLink.VerticalAlignment = side == "Top" ? VerticalAlignment.Top : side == "Bottom" ? VerticalAlignment.Bottom : VerticalAlignment.Center;
+        _edgeLink.Margin = new Thickness(EdgeSize + 1); // clear of the resize zone
+        _edgeLink.Visibility = Visibility.Visible;
     }
 
     void LinkButton_Click(object sender, RoutedEventArgs e)
     {
         Config.Detached = !Config.Detached;
         UpdateLinkButton();
+        e.Handled = true;
         _manager.SaveSoon();
     }
 
@@ -778,6 +815,7 @@ public partial class FenceWindow : Window
     {
         if (_resizeEdge == Edge.None) Cursor = null;
         LinkButton.Visibility = Visibility.Collapsed;
+        if (_edgeLink != null) _edgeLink.Visibility = Visibility.Collapsed;
         if (Config.TitleMode != "" && !_titlePressed) PlaceTitle();
         ScheduleCollapse();
     }
@@ -1688,6 +1726,7 @@ public partial class FenceWindow : Window
             custom.InsertRange(0, new MenuEntry[]
             {
                 new(0, L.T("Werte anzeigen"), Sub: blocks),
+                new(CmdArrangeBlocks, L.T("Werte anordnen…"), Enabled: !Config.Locked && target.SystemBlocks.Count > 1),
                 new(0, L.T("Balken-Design"), Sub: Choices(SystemView.Bars, CmdBarBase, target.BarStyle)),
                 new(CmdGetHwInfo, L.T("HWiNFO laden (für CPU-Temperatur)…")),
                 new(CmdFpsSetup, L.T("FPS einrichten…")),
@@ -1866,6 +1905,7 @@ public partial class FenceWindow : Window
                 TargetConfig.BarStyle = SystemView.Bars[v - CmdBarBase].Id;
                 SectionChanged();
                 break;
+            case CmdArrangeBlocks: (TargetView as SystemView)?.StartArranging(); break;
             case CmdGetHwInfo:
                 Process.Start(new ProcessStartInfo("https://www.hwinfo.com/download/") { UseShellExecute = true });
                 break;

@@ -92,7 +92,7 @@ internal sealed class LookWindow : Window
         _panel.Children.Add(colors);
 
         Head("Deckkraft");
-        var slider = new Slider { Minimum = 0, Maximum = 100, Value = c.Opacity ?? S.Opacity, IsSnapToTickEnabled = true, TickFrequency = 1 };
+        var slider = PanelSlider.Apply(new Slider { Minimum = 0, Maximum = 100, Value = c.Opacity ?? S.Opacity, IsSnapToTickEnabled = true, TickFrequency = 1 });
         slider.ValueChanged += (_, _) => { c.Opacity = (int)slider.Value; Changed(false); };
         _panel.Children.Add(slider);
 

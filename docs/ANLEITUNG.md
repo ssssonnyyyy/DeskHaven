@@ -38,9 +38,9 @@ Ein Haven ist ein Fenster auf dem Desktop, das einen Ordner unter `DeskHaven` in
 | Aussehen, Sortierung, Sperren, Umbenennen | Rechtsklick auf das Haven |
 | Entferntes Haven zurückholen | Menü neben der Uhr → „Entfernte DeskHavens wiederherstellen“ |
 
-**Verbinden:** Havens rasten aneinander ein, übernehmen dabei eine ähnliche Höhe oder Breite und bewegen sich dann gemeinsam. Zum Trennen auf das Kettensymbol in der Titelleiste klicken (erscheint beim Darüberfahren), Rechtsklick → „Von Nachbarn lösen“ wählen (geht auch bei Widgets ohne Titel) oder ein Haven mit gedrückter Alt-Taste herausziehen. Ein gelöstes Haven bleibt gelöst, solange es andere berührt.
+**Verbinden:** Havens rasten aneinander ein, übernehmen dabei eine ähnliche Höhe oder Breite und bewegen sich dann gemeinsam. Zum Trennen auf das Kettensymbol in der Titelleiste klicken (erscheint beim Darüberfahren), Rechtsklick → „Von Nachbarn lösen“ wählen; bei Widgets ohne Titel erscheint die Kette beim Darüberfahren am verbundenen Rand oder ein Haven mit gedrückter Alt-Taste herausziehen. Ein gelöstes Haven bleibt gelöst, solange es andere berührt.
 
-**Raster:** Menü neben der Uhr oder Rechtsklick auf ein Haven → „Anordnen mit Raster…“ startet den Bearbeitungsmodus. Der Desktop wird etwas abgedunkelt und zeigt die Rasterzellen. Beim Verschieben springt ein Haven von Zelle zu Zelle; ziehst du am Rand, wächst oder schrumpft es um ganze Zellen, je nachdem, wie weit du ziehst.
+**Raster:** Menü neben der Uhr oder Rechtsklick auf ein Haven → „Anordnen mit Raster…“ startet den Bearbeitungsmodus. Der Desktop wird ganz leicht abgedunkelt und zeigt die Rasterzellen. Beim Verschieben springt ein Haven von Zelle zu Zelle; ziehst du am Rand, wächst oder schrumpft es um ganze Zellen, je nachdem, wie weit du ziehst.
 
 - **Zellengröße** und **Abstand zwischen Havens** stellst du im kleinen Fenster ein; das Raster ändert sich sofort mit.
 - **Alle ans Raster ausrichten** setzt jedes Haven und Widget auf die nächsten Zellen. Danach folgen alle live, wenn du die Zellengröße änderst. **Anordnung von vorher wiederherstellen** macht das rückgängig.
@@ -140,6 +140,10 @@ Für mehr Zeilen das Fenster größer ziehen.
 ### System
 
 Rechtsklick → „Werte anzeigen“: Prozessor, Arbeitsspeicher, Grafikkarte, GPU-Temperatur, CPU-Temperatur, FPS, Netzwerk, Laufzeit und jedes Laufwerk einzeln. „Balken-Design“ wählt breite Balken, Segmente, eine feine Linie oder Ringe.
+
+**Anordnen**: Rechtsklick → „Werte anordnen…“. Die Werte bekommen einen Rahmen und lassen sich an die gewünschte Stelle ziehen, in jedem Design und Balken-Design. „Fertig“ beendet das Anordnen.
+
+![Werte anordnen in den Designs Kantig, Abgerundet mit Ringen, Kristall, Bonbon und Studio](bilder/system-anordnen.png)
 
 - **GPU-Temperatur**: kommt bei NVIDIA direkt vom Treiber. Bei anderen Grafikkarten über HWiNFO wie bei der CPU.
 - **CPU-Temperatur**: braucht HWiNFO. Dort im Sensorfenster den Wert per Rechtsklick für „Gadget“ freigeben. Rechtsklick im Widget → „HWiNFO laden (für CPU-Temperatur)…“ öffnet die Download-Seite.

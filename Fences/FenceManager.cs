@@ -370,6 +370,24 @@ public sealed class FenceManager
         return result;
     }
 
+    /// <summary>The side on which this haven touches another one, or null.</summary>
+    internal string? NeighbourSide(FenceWindow w)
+    {
+        var a = w.GetRect();
+        const int tol = 3;
+        foreach (var o in _windows)
+        {
+            if (o == w) continue;
+            var b = o.GetRect();
+            bool vOverlap = a.Top < b.Bottom && b.Top < a.Bottom, hOverlap = a.Left < b.Right && b.Left < a.Right;
+            if (vOverlap && Math.Abs(a.Right - b.Left) <= tol) return "Right";
+            if (vOverlap && Math.Abs(b.Right - a.Left) <= tol) return "Left";
+            if (hOverlap && Math.Abs(a.Bottom - b.Top) <= tol) return "Bottom";
+            if (hOverlap && Math.Abs(b.Bottom - a.Top) <= tol) return "Top";
+        }
+        return null;
+    }
+
     internal bool HasNeighbour(FenceWindow w)
     {
         var r = w.GetRect();
@@ -732,7 +750,19 @@ public sealed class FenceManager
         _gridEditor.Activate();
     }
 
-    internal void GridToBottom() => _gridEditor?.GridToBottom();
+    /// <summary>
+    /// While the grid is shown, every haven is owned by the grid window: Windows then always keeps the
+    /// havens above it, without any reordering (which would flicker). Back to the desktop afterwards.
+    /// </summary>
+    internal void OwnHavens(IntPtr owner)
+    {
+        foreach (var w in _windows)
+        {
+            if (w.Hwnd == IntPtr.Zero) continue;
+            if (owner == IntPtr.Zero) DesktopLayer.Attach(w.Hwnd);
+            else SetWindowLongPtr(w.Hwnd, GWLP_HWNDPARENT, owner);
+        }
+    }
 
     internal Dictionary<FenceWindow, (RECT Rect, int Height)> Placements()
     {

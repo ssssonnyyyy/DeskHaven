@@ -37,6 +37,7 @@ public partial class SettingsWindow : Window
         DrawBox.IsChecked = S.DrawToCreate;
         SnapBox.IsChecked = S.SnapToFences;
         GridBox.IsChecked = S.SnapToGrid;
+        OpacitySlider.Style = DeskHaven.Extras.PanelSlider.Style;
         ProtectBox.IsChecked = S.DeleteProtection;
         AutostartBox.IsChecked = Autostart.IsEnabled();
         SearchBox.IsChecked = S.QuickSearch;

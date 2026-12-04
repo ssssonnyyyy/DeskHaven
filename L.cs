@@ -270,6 +270,8 @@ internal static class L
         ["Bilder"] = "Images", ["Dokumente"] = "Documents", ["Videos"] = "Videos", ["Musik & Audio"] = "Music & Audio",
         ["Archive"] = "Archives", ["3D & CAD"] = "3D & CAD", ["Code & Projekte"] = "Code & Projects", ["Installer"] = "Installers",
         ["Ordner"] = "Folders", ["Weitere Dateien"] = "More files",
+        ["Werte anordnen…"] = "Arrange values…",
+        ["Werte an die gewünschte Stelle ziehen."] = "Drag the values to where you want them.",
         ["Wieder mit Nachbarn verbinden"] = "Connect to neighbours again",
         ["Von Nachbarn lösen (allein verschieben)"] = "Detach from neighbours (move alone)",
         ["Bearbeitungsmodus"] = "Edit mode",

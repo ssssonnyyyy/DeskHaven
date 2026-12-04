@@ -19,7 +19,6 @@ namespace DeskHaven.Fences;
 internal sealed class GridEditor : Window
 {
     readonly FenceManager _manager;
-    readonly List<GridOverlay> _overlays = new();
     readonly Dictionary<FenceWindow, (RECT Rect, int Height)> _before;
     readonly Button _undo;
     bool _aligned;
@@ -102,33 +101,29 @@ internal sealed class GridEditor : Window
     void DisplayChanged(object? sender, EventArgs e) =>
         Dispatcher.BeginInvoke(() => { CloseOverlays(); ShowOverlays(); });
 
+    GridOverlay? _overlay;
+
     void ShowOverlays()
     {
-        foreach (var screen in System.Windows.Forms.Screen.AllScreens)
-        {
-            var wa = screen.WorkingArea;
-            var o = new GridOverlay(new RECT { Left = wa.Left, Top = wa.Top, Right = wa.Right, Bottom = wa.Bottom }, S);
-            o.Show();
-            _overlays.Add(o);
-        }
-        GridToBottom();
+        _overlay = new GridOverlay(S);
+        // however it closes (also when the app quits): the havens go back to the desktop first
+        _overlay.Closing += (_, _) => _manager.OwnHavens(IntPtr.Zero);
+        _overlay.Show();
+        _manager.OwnHavens(_overlay.Handle);
+        _overlay.ToBottom(); // the havens, owned by it, come along above it
     }
 
     void CloseOverlays()
     {
-        foreach (var o in _overlays) o.Close();
-        _overlays.Clear();
-    }
-
-    /// <summary>Keeps the grid under all havens (havens go to the bottom when clicked).</summary>
-    public void GridToBottom()
-    {
-        foreach (var o in _overlays) o.ToBottom();
+        if (_overlay == null) return;
+        _manager.OwnHavens(IntPtr.Zero); // first: closing an owner would close the havens with it
+        _overlay.Close();
+        _overlay = null;
     }
 
     void GridChanged()
     {
-        foreach (var o in _overlays) o.Redraw();
+        _overlay?.Redraw();
         if (_aligned) _manager.AlignAllToGrid(); // once aligned, everything follows the grid live
         _manager.SaveSoon();
     }
@@ -145,6 +140,7 @@ internal sealed class GridEditor : Window
 
         var slider = new Slider
         {
+            Style = DeskHaven.Extras.PanelSlider.Style,
             Minimum = min, Maximum = max, Value = value, TickFrequency = step, IsSnapToTickEnabled = true,
             SmallChange = step, LargeChange = step * 4,
         };
@@ -175,8 +171,8 @@ internal sealed class GridEditor : Window
 }
 
 /// <summary>
-/// The visible grid on one screen: a click-through window on the desktop layer, under the havens.
-/// It exists only while the edit mode is open.
+/// The visible grid: one click-through window over all screens on the desktop layer. It exists only
+/// while the edit mode is open. Each screen gets its own cells, measured from its work area.
 /// </summary>
 internal sealed class GridOverlay : Window
 {
@@ -187,12 +183,26 @@ internal sealed class GridOverlay : Window
     readonly GridCanvas _canvas;
     IntPtr _hwnd;
 
-    public GridOverlay(RECT area, GlobalSettings settings)
+    public IntPtr Handle => _hwnd;
+
+    public GridOverlay(GlobalSettings settings)
     {
-        _area = area;
+        var screens = System.Windows.Forms.Screen.AllScreens;
+        _area = new RECT
+        {
+            Left = screens.Min(s => s.Bounds.Left), Top = screens.Min(s => s.Bounds.Top),
+            Right = screens.Max(s => s.Bounds.Right), Bottom = screens.Max(s => s.Bounds.Bottom),
+        };
+        var works = screens.Select(s =>
+        {
+            var wa = s.WorkingArea;
+            double scale = DesktopLayer.ScaleAt(new POINT { X = wa.Left + wa.Width / 2, Y = wa.Top + wa.Height / 2 }, out _);
+            return (new RECT { Left = wa.Left - _area.Left, Top = wa.Top - _area.Top, Right = wa.Right - _area.Left, Bottom = wa.Bottom - _area.Top }, scale);
+        }).ToList();
+
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
-        Background = new SolidColorBrush(Color.FromArgb(0x30, 0, 0, 0)); // the desktop dims a little, like an edit mode should
+        Background = Brushes.Transparent;
         ShowInTaskbar = false;
         ShowActivated = false;
         ResizeMode = ResizeMode.NoResize;
@@ -203,7 +213,7 @@ internal sealed class GridOverlay : Window
         Top = -32000;
         Width = 10;
         Height = 10;
-        Content = _canvas = new GridCanvas(settings);
+        Content = _canvas = new GridCanvas(settings, works);
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -223,8 +233,8 @@ internal sealed class GridOverlay : Window
     IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (msg == WM_WINDOWPOSCHANGING) DesktopLayer.EnforceBottom(lParam);
-        // Moving onto a screen with other scaling makes WPF pick a new size: put it back over the whole work area.
-        else if (msg == WM_DPICHANGED) Dispatcher.BeginInvoke(Place, DispatcherPriority.Background);
+        // Moving onto a screen with other scaling makes WPF pick a new size: put it back over everything.
+        else if (msg == WM_DPICHANGED) Dispatcher.BeginInvoke(() => { Place(); _canvas.InvalidateVisual(); }, DispatcherPriority.Background);
         return IntPtr.Zero;
     }
 
@@ -237,44 +247,58 @@ internal sealed class GridOverlay : Window
     public void Redraw() => _canvas.InvalidateVisual();
 }
 
-/// <summary>Draws the cells as faint rounded slots, exactly where havens land.</summary>
+/// <summary>Draws the cells as faint rounded slots, exactly where havens land, screen by screen.</summary>
 internal sealed class GridCanvas : FrameworkElement
 {
-    static readonly Brush Fill = Frozen(new SolidColorBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF)));
-    static readonly Brush Line = Frozen(new SolidColorBrush(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF)));
+    // Light on purpose: the wallpaper stays visible, the slots only hint at the places.
+    static readonly Brush Dim = Frozen(new SolidColorBrush(Color.FromArgb(0x12, 0, 0, 0)));
+    static readonly Brush Fill = Frozen(new SolidColorBrush(Color.FromArgb(0x08, 0xFF, 0xFF, 0xFF)));
+    static readonly Brush Line = Frozen(new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)));
 
     readonly GlobalSettings _settings;
+    readonly List<(RECT Work, double Scale)> _screens;
 
-    public GridCanvas(GlobalSettings settings)
+    /// <param name="screens">Work areas in pixels, relative to the window, with their scaling.</param>
+    public GridCanvas(GlobalSettings settings, List<(RECT Work, double Scale)> screens)
     {
         _settings = settings;
-        SnapsToDevicePixels = true;
+        _screens = screens;
     }
 
     static Brush Frozen(Brush b) { b.Freeze(); return b; }
 
     protected override void OnRender(DrawingContext dc)
     {
-        double cell = GridSnap.Size(_settings), gap = GridSnap.Gap(_settings);
-        double w = ActualWidth, h = ActualHeight;
-        if (w <= 0 || h <= 0) return;
-        double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
-        double px = 1 / scale; // one screen pixel
-        double side = Math.Max(px, cell - gap);
-        // Small radius only: a big one on a small slot would turn it into an oval.
-        double radius = gap > 0 ? Math.Min(6, side * 0.18) : 0;
+        double own = VisualTreeHelper.GetDpi(this).DpiScaleX; // pixels per DIP of this window
+        double px = 1 / own;
         var pen = new Pen(Line, px);
         pen.Freeze();
+        int size = GridSnap.Size(_settings), gapDip = GridSnap.Gap(_settings);
 
-        var geo = new StreamGeometry();
-        using (var g = geo.Open())
+        foreach (var (work, scale) in _screens)
         {
-            for (double y = 0; y < h; y += cell)
-                for (double x = 0; x < w; x += cell)
-                    AddSlot(g, new Rect(x + gap / 2 + px / 2, y + gap / 2 + px / 2, Math.Max(px, side - px), Math.Max(px, side - px)), radius);
+            // everything in this screen's pixels, then into this window's units
+            double cell = size * scale, gap = gapDip * scale;
+            double side = Math.Max(1, cell - gap);
+            double radius = gap > 0 ? Math.Min(6 * scale, side * 0.18) : 0; // small: a big radius on a small slot looks like an oval
+            var area = new Rect(work.Left / own, work.Top / own, (work.Right - work.Left) / own, (work.Bottom - work.Top) / own);
+            dc.DrawRectangle(Dim, null, area);
+
+            var geo = new StreamGeometry();
+            using (var g = geo.Open())
+            {
+                for (double y = work.Top; y + cell <= work.Bottom + gap / 2 + 0.5; y += cell)
+                    for (double x = work.Left; x + cell <= work.Right + gap / 2 + 0.5; x += cell)
+                    {
+                        // the same rounding as GridSnap, so the slots sit exactly where havens land
+                        double l = Math.Round(x + gap / 2), t = Math.Round(y + gap / 2);
+                        double r = Math.Round(x + cell - gap / 2), b = Math.Round(y + cell - gap / 2);
+                        AddSlot(g, new Rect((l + 0.5) / own, (t + 0.5) / own, Math.Max(px, (r - l - 1) / own), Math.Max(px, (b - t - 1) / own)), radius / own);
+                    }
+            }
+            geo.Freeze();
+            dc.DrawGeometry(Fill, pen, geo);
         }
-        geo.Freeze();
-        dc.DrawGeometry(Fill, pen, geo);
     }
 
     static void AddSlot(StreamGeometryContext g, Rect r, double radius)
