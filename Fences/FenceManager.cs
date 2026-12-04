@@ -65,6 +65,7 @@ public sealed class FenceManager
         _dragWatcher = new DesktopDragWatcher(Dispatcher.CurrentDispatcher) { Enabled = Settings.DrawToCreate };
         _dragWatcher.Drawn += r => CreateFence(null, null, r);
         _dragWatcher.Pressed += ClearSelections;
+        if (firstRun) Dispatcher.CurrentDispatcher.BeginInvoke(OpenWelcome, DispatcherPriority.ApplicationIdle);
         SaveSoon();
     }
 
@@ -628,6 +629,17 @@ public sealed class FenceManager
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         _settingsWindow.Activate();
+    }
+
+    WelcomeWindow? _welcome;
+
+    public void OpenWelcome()
+    {
+        if (_welcome != null) { _welcome.Activate(); return; }
+        _welcome = new WelcomeWindow(this);
+        _welcome.Closed += (_, _) => _welcome = null;
+        _welcome.Show();
+        _welcome.Activate();
     }
 
     SortWizard? _sortWizard;

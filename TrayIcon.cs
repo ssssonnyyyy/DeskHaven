@@ -24,6 +24,7 @@ internal sealed class TrayIcon : IDisposable
             .Select(w => (Item: new ToolStripMenuItem("", null, (_, _) => manager.CreateWidget(w.Item1)), Text: w.Item2)).ToArray();
         widgets.DropDownItems.AddRange(extra.Select(x => (ToolStripItem)x.Item).ToArray());
         var search = new ToolStripMenuItem("", null, (_, _) => manager.OpenQuickSearch());
+        var welcome = new ToolStripMenuItem("", null, (_, _) => manager.OpenWelcome());
         var lockAll = new ToolStripMenuItem("", null, (_, _) => manager.SetAllLocked(!manager.AllLocked));
         var removed = new ToolStripMenuItem("");
         removed.DropDownItems.Add("-"); // makes the submenu arrow show up
@@ -45,12 +46,13 @@ internal sealed class TrayIcon : IDisposable
         {
             search, newFence, newForFolder, newMedia, newCalendar, widgets, lockAll, removed, new ToolStripSeparator(),
             sort, undoSort, new ToolStripSeparator(),
-            settings, openRoot, new ToolStripSeparator(), quit,
+            welcome, settings, openRoot, new ToolStripSeparator(), quit,
         });
 
         // Texts are set on every opening, so a language change applies right away.
         menu.Opening += (_, _) =>
         {
+            welcome.Text = L.T("Willkommen / Einrichtung…");
             search.Text = L.T("Schnellsuche");
             search.ShortcutKeyDisplayString = manager.Settings.QuickSearch ? L.T("Strg+Alt+Leertaste") : "";
             widgets.Text = L.T("Weitere Widgets");

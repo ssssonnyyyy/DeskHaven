@@ -14,6 +14,10 @@
 
 DeskHaven sitzt danach mit einem Symbol neben der Uhr. Rechtsklick darauf öffnet das Menü, Doppelklick die Einstellungen.
 
+## Einrichtung beim ersten Start
+
+Beim ersten Start wählst du Design, Farbe, Deckkraft und Symbolgröße mit Vorschau und schaltest die wichtigsten Funktionen an oder aus. Später erreichbar über das Menü neben der Uhr → „Willkommen / Einrichtung…“.
+
 ## Updates
 
 DeskHaven prüft einmal kurz nach dem Start, ob es eine neue Version gibt, lädt sie von [DeskHaven-Releases](https://github.com/ssssonnyyyy/DeskHaven-Releases/releases), installiert sie im Hintergrund und startet neu.

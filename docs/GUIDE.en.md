@@ -14,6 +14,10 @@
 
 DeskHaven then sits as an icon next to the clock. Right-click it for the menu, double-click it for the settings.
 
+## Setup on first start
+
+On first start you pick style, color, opacity and icon size with a preview and switch the main features on or off. Later: menu next to the clock → “Welcome / setup…”.
+
 ## Updates
 
 Shortly after start DeskHaven checks once for a new version, downloads it from [DeskHaven-Releases](https://github.com/ssssonnyyyy/DeskHaven-Releases/releases), installs it in the background and restarts.
