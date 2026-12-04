@@ -427,14 +427,16 @@ internal sealed class MediaView : Grid, IDisposable
 
     void SetPlayIcon(bool playing)
     {
-        _playIcon.Data = Geometry.Parse(playing ? IconPause : IconPlay);
+        var shape = Fit(playing ? IconPause : IconPlay, 13);
+        _playIcon.Data = shape;
+        _playIcon.Width = shape.Bounds.Width;
         // optical centre of a triangle is left of the middle of its box
         _playIcon.Margin = new Thickness(playing ? 0 : 3.5, 0, 0, 0);
     }
 
     Button MakeButton(Path icon, double size, string style, Func<Session, Task> action)
     {
-        var b = new Button { Content = icon, Width = size, Height = size, Margin = new Thickness(4, 0, 4, 0) };
+        var b = new Button { Content = icon, Width = size, Height = size, Margin = new Thickness(4, 0, 4, 0), UseLayoutRounding = false };
         b.SetResourceReference(StyleProperty, style);
         b.Click += async (_, _) =>
         {
@@ -445,12 +447,31 @@ internal sealed class MediaView : Grid, IDisposable
         return b;
     }
 
-    /// <summary>Only the height is fixed, so the box is exactly as wide as the shape and centers with it.</summary>
-    static Path Icon(string data, double size) => new()
+    /// <summary>
+    /// The shape is moved to the origin and scaled here, so the element is exactly as large as what is drawn
+    /// and centering it centers the drawing. (Stretch on a Path leaves it off to one side.)
+    /// </summary>
+    static Geometry Fit(string data, double height)
     {
-        Data = Geometry.Parse(data), Height = size, Stretch = Stretch.Uniform, UseLayoutRounding = false,
-        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-    };
+        var shape = Geometry.Parse(data).Clone();
+        var box = shape.Bounds;
+        double scale = height / box.Height;
+        var move = new TransformGroup();
+        move.Children.Add(new TranslateTransform(-box.X, -box.Y));
+        move.Children.Add(new ScaleTransform(scale, scale));
+        shape.Transform = move;
+        return shape;
+    }
+
+    static Path Icon(string data, double size)
+    {
+        var shape = Fit(data, size);
+        return new Path
+        {
+            Data = shape, Width = shape.Bounds.Width, Height = size, UseLayoutRounding = false,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        };
+    }
 
     static TextBlock Line(double size, FontWeight weight, double opacity) => new()
     {
