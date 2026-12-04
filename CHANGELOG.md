@@ -7,6 +7,11 @@
 ### Neu
 
 - **Bildschirmhelligkeit**: eigenes Widget mit einem Regler pro Monitor und einem für alle, auf Wunsch auch im Lautstärkemixer und als Bereich im Kombi-Haven. Externe Monitore über DDC/CI, Laptop-Displays über Windows.
+- **Haven einrichten**: ein Fenster im Studio-Look mit den Seiten Aussehen, Inhalt und Widget für alles, was man einmal einstellt.
+
+### Geändert
+
+- **Rechtsklick-Menü aufgeräumt**: Es enthält nur noch das Häufige. Design, Farbe, Sortieren, Uhr-, System- und Player-Optionen liegen jetzt unter „Haven einrichten…“. Neue Havens und Widgets stehen unter „Neu hinzufügen“.
 
 ## 0.1.9 – 4. Dezember 2026
 
@@ -113,6 +118,11 @@ Version 0.1.7 wurde nicht veröffentlicht; alles daraus steckt in 0.1.8.
 ### New
 
 - **Screen brightness**: a widget of its own with one fader per monitor and one for all, optionally also inside the volume mixer and as a combo haven section. External monitors over DDC/CI, laptop displays through Windows.
+- **Set up haven**: a window in the Studio look with the pages Appearance, Content and Widget for everything you set once.
+
+### Changed
+
+- **Tidier right-click menu**: it only holds what you need often. Style, color, sorting, clock, system and player options now live under "Set up haven…". New havens and widgets are under "Add new".
 
 ## 0.1.9 – December 4, 2026
 

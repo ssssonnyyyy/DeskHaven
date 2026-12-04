@@ -265,6 +265,14 @@ internal sealed class ComboView : Grid, IDisposable
         _manager.SaveSoon();
     }
 
+    /// <summary>The section with these settings and its view, or null.</summary>
+    public (FenceConfig Config, FrameworkElement View)? Part(FenceConfig? section)
+    {
+        foreach (var p in _parts)
+            if (ReferenceEquals(p.Config, section)) return (p.Config, p.View);
+        return null;
+    }
+
     public void Remove(FenceConfig section)
     {
         _config.Sections.Remove(section);

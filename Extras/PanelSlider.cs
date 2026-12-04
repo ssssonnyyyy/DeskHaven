@@ -62,6 +62,13 @@ internal static class PanelSlider
 
     public static Style Style => _style ??= (Style)XamlReader.Parse(Xaml);
 
+    /// <summary>The same slider in another of Studio's colors.</summary>
+    public static Slider Apply(Slider s, System.Windows.Media.Color accent)
+    {
+        s.Style = (Style)XamlReader.Parse(Xaml.Replace("#FF5AA0FF", accent.ToString()));
+        return s;
+    }
+
     public static Slider Apply(Slider s)
     {
         s.Style = Style;

@@ -1606,6 +1606,58 @@ public partial class FenceWindow : Window
 
     void ShowFenceMenu(POINT pt)
     {
+        var (all, run) = BuildMenu();
+        var custom = ShortMenu(all);
+        var folder = !Config.IsWidget && Directory.Exists(Folder) ? Folder : null;
+        var res = ShellContextMenu.ShowForFolderBackground(_hwnd, folder, pt, custom,
+            Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+        if (res.CustomId is not int id)
+        {
+            if (res.Verb != null) RefreshSoon();
+            return;
+        }
+        run(id);
+    }
+
+    /// <summary>
+    /// The right-click menu: what belongs to the clicked spot and what is needed often.
+    /// Everything one sets up once is in the setup window.
+    /// </summary>
+    List<MenuEntry> ShortMenu(List<MenuEntry> all)
+    {
+        var menu = new List<MenuEntry>();
+        void Take(params int[] ids)
+        {
+            foreach (var id in ids)
+                if (all.FirstOrDefault(m => m.Id == id && m.Sub == null) is { } entry) menu.Add(entry);
+        }
+        void Line()
+        {
+            if (menu.Count > 0 && menu[^1] != MenuEntry.Separator) menu.Add(MenuEntry.Separator);
+        }
+
+        if (_channel != null && all.FirstOrDefault(m => m.Sub?.Any(s => s.Id == CmdChannelReset) == true) is { } color) menu.Add(color);
+        Take(CmdEditCountdown);
+        if (_section != null) Take(CmdRemoveSection);
+        if (Config.Widget == "Calendar") Take(CmdRefresh);
+        Line();
+        Take(CmdLookPanel);
+        Line();
+        Take(CmdLock, CmdLinkToggle, CmdCollapse, CmdGridEditor);
+        Line();
+        if (!Config.IsWidget) Take(CmdOpenFolder, CmdAddTab);
+        Take(CmdDetachTab, CmdRemoveTab);
+        Line();
+        var add = all.Where(m => m.Id is CmdNewFence or CmdNewMedia or CmdNewCalendar).ToList();
+        if (all.FirstOrDefault(m => m.Sub?.Any(s => s.Id == CmdNewInbox) == true) is { } more) add.AddRange(more.Sub!);
+        menu.Add(new(0, L.T("Neu hinzufügen"), Sub: add));
+        Take(CmdRenameFence, CmdSettings, CmdRemoveFence);
+        return menu;
+    }
+
+    /// <summary>All commands of this haven and what runs them; used by the menu and by the setup window.</summary>
+    (List<MenuEntry> Entries, Action<int> Run) BuildMenu()
+    {
         var styleSub = new List<MenuEntry>
         {
             new(CmdStyleDefault, L.F("Standard ({0})", L.T(FenceLook.StyleName(S.Style))), Config.Style == null),
@@ -1668,7 +1720,7 @@ public partial class FenceWindow : Window
             new(CmdLock, L.T("Position und Größe sperren"), Config.Locked),
             new(CmdGridEditor, L.T("Anordnen mit Raster…")),
             MenuEntry.Separator,
-            new(CmdLookPanel, L.T("Aussehen anpassen…")),
+            new(CmdLookPanel, L.T("Haven einrichten…")),
             new(0, L.T("Design"), Sub: styleSub),
             new(0, L.T("Farbe"), Sub: colorSub),
             new(0, L.T("Deckkraft"), Sub: opacitySub),
@@ -1817,177 +1869,219 @@ public partial class FenceWindow : Window
                 custom.InsertRange(0, new[] { new MenuEntry(CmdCalendarSetup, L.T("Kalender einrichten…")), new MenuEntry(CmdRefresh, L.T("Aktualisieren")), MenuEntry.Separator });
         }
 
-        var folder = !Config.IsWidget && Directory.Exists(Folder) ? Folder : null;
-        var res = ShellContextMenu.ShowForFolderBackground(_hwnd, folder, pt, custom,
-            Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
-        if (res.CustomId is not int id)
+        void Run(int id)
         {
-            if (res.Verb != null) RefreshSoon();
-            return;
-        }
-
-        if (id >= CmdOpacityBase && id <= CmdOpacityBase + 100) { Config.Opacity = id - CmdOpacityBase; LookChanged(); return; }
-        if (id >= CmdStyleBase && id < CmdStyleBase + FenceLook.Styles.Length) { Config.Style = FenceLook.Styles[id - CmdStyleBase].Id; LookChanged(); return; }
-        if (id >= CmdColorBase && id < CmdColorBase + FenceLook.Palette.Length) { Config.Color = FenceLook.Palette[id - CmdColorBase].Hex; LookChanged(); return; }
-        if (id >= CmdIconBase && id < CmdSortBase) { Config.IconSize = id - CmdIconBase; LookChanged(); return; }
-        if (id >= CmdSortBase && id < CmdSortBase + SortModes.Length)
-        {
-            Tab.SortBy = SortModes[id - CmdSortBase].Id;
-            Refresh();
-            _manager.SaveSoon();
-            return;
-        }
-
-        switch (id)
-        {
-            case CmdCollapse: ToggleCollapsed(); break;
-            case CmdLock: SetLocked(!Config.Locked); break;
-            case CmdGridEditor: _manager.OpenGridEditor(); break;
-            case CmdLinkToggle: LinkButton_Click(this, new RoutedEventArgs()); break;
-            case CmdEdgeDock:
-                Config.NoEdgeDock = !Config.NoEdgeDock;
-                if (Config.NoEdgeDock) Undock();
-                else UpdateDock();
-                _manager.SaveSoon();
-                break;
-            case CmdStyleDefault: Config.Style = null; LookChanged(); break;
-            case CmdColorDefault: Config.Color = null; LookChanged(); break;
-            case CmdOpacityDefault: Config.Opacity = null; LookChanged(); break;
-            case CmdIconDefault: Config.IconSize = null; LookChanged(); break;
-            case CmdLabels: Config.ShowLabels = !EffLabels; LookChanged(); break;
-            case CmdTitleDefault: Config.TitleBottom = null; LookChanged(); break;
-            case CmdTitleTop: Config.TitleBottom = false; LookChanged(); break;
-            case CmdTitleBottom: Config.TitleBottom = true; LookChanged(); break;
-            case CmdCustomColor: PickCustomColor(); break;
-            case CmdRenameFence: BeginTitleEdit(); break;
-            case CmdDetachTab: _manager.DetachTab(this, Config.ActiveTab); break;
-            case CmdChangeFolder: ChangeFolder(); break;
-            case CmdOpenFolder:
-                if (folder != null)
-                    Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
-                break;
-            case CmdRefresh:
-                if (Config.Widget == "Calendar") _ = Agenda.CalendarService.RefreshAsync();
-                else Refresh();
-                break;
-            case CmdNewFence: _manager.CreateFence(null); break;
-            case CmdNewMedia: _manager.CreateWidget("Media"); break;
-            case CmdNewCalendar: _manager.CreateWidget("Calendar"); break;
-            case CmdNewInbox: _manager.CreateWidget("Inbox"); break;
-            case CmdNewClock: _manager.CreateWidget("Clock"); break;
-            case CmdNewNote: _manager.CreateWidget("Note"); break;
-            case CmdNewSystem: _manager.CreateWidget("System"); break;
-            case CmdCoverView:
-                Config.CoverView = !Config.CoverView;
-                _items.Clear();
-                LookChanged();
-                break;
-            case CmdLookPanel: LookWindow.Open(this, _manager); break;
-            case CmdSeconds: TargetConfig.ClockSeconds = !TargetConfig.ClockSeconds; ClockChanged(); break;
-            case CmdConverter: TargetConfig.ClockConverter = !TargetConfig.ClockConverter; ClockChanged(); break;
-            case int z when z >= CmdZoneBase && z < CmdZoneBase + Zones.All.Length:
-                var zone = Zones.All[z - CmdZoneBase].Key;
-                if (TargetConfig.ClockZones.RemoveAll(k => Zones.KeyOf(k) == zone) == 0) TargetConfig.ClockZones.Add(zone);
-                ClockChanged();
-                break;
-            case int v when v >= CmdClockLayout && v < CmdClockLayout + ClockView.Layouts.Length:
-                TargetConfig.ClockLayout = ClockView.Layouts[v - CmdClockLayout].Id; ClockChanged(); break;
-            case int v when v >= CmdClockWeight && v < CmdClockWeight + ClockView.Weights.Length:
-                TargetConfig.ClockWeight = ClockView.Weights[v - CmdClockWeight].Id; ClockChanged(); break;
-            case int v when v >= CmdClockFont && v < CmdClockFont + ClockView.Fonts.Length:
-                TargetConfig.ClockFont = ClockView.Fonts[v - CmdClockFont].Id; ClockChanged(); break;
-            case int v when v >= CmdClockAccent && v < CmdClockAccent + ClockView.Accents.Length:
-                TargetConfig.ClockAccent = ClockView.Accents[v - CmdClockAccent].Id; ClockChanged(); break;
-            case CmdNoDate: TargetConfig.ClockNoDate = !TargetConfig.ClockNoDate; ClockChanged(); break;
-            case Cmd12h: TargetConfig.Clock12h = !TargetConfig.Clock12h; ClockChanged(); break;
-            case CmdEditCountdown: (TargetView as CountdownView)?.Edit(); break;
-            case CmdNewCountdown: _manager.CreateWidget("Countdown"); break;
-            case int v when v >= CmdBlockBase && v < CmdBlockBase + blockIds.Count:
-                var block = blockIds[v - CmdBlockBase];
-                if (!TargetConfig.SystemBlocks.Remove(block)) TargetConfig.SystemBlocks.Add(block);
-                (TargetView as SystemView)?.Build();
-                _manager.SaveSoon();
-                break;
-            case int v when v >= CmdBarBase && v < CmdBarBase + SystemView.Bars.Length:
-                TargetConfig.BarStyle = SystemView.Bars[v - CmdBarBase].Id;
-                SectionChanged();
-                break;
-            case CmdArrangeBlocks: (TargetView as SystemView)?.StartArranging(); break;
-            case CmdGetHwInfo:
-                Process.Start(new ProcessStartInfo("https://www.hwinfo.com/download/") { UseShellExecute = true });
-                break;
-            case CmdNewMixer: _manager.CreateWidget("Mixer"); break;
-            case CmdNewDevices: _manager.CreateWidget("Devices"); break;
-            case CmdNewBrightness: _manager.CreateWidget("Brightness"); break;
-            case CmdMixerBrightness:
-                TargetConfig.MixerBrightness = !TargetConfig.MixerBrightness;
-                (TargetView as MixerView)?.Rebuild();
-                _manager.SaveSoon();
-                break;
-            case CmdMixerLying:
-            case CmdMixerUpright:
-                TargetConfig.MixerUpright = id == CmdMixerUpright;
-                (TargetView as MixerView)?.Rebuild();
-                _manager.SaveSoon();
-                break;
-            case CmdNewCombo: _manager.CreateWidget("Combo"); break;
-            case int v when v >= CmdSectionBase && v < CmdSectionBase + ComboView.Kinds.Length:
-                AddSection(ComboView.Kinds[v - CmdSectionBase].Id);
-                break;
-            case CmdRemoveSection:
-                if (_section is { } gone) (WidgetHost.Content as ComboView)?.Remove(gone.Config);
-                break;
-            case CmdSideBySide:
-            case CmdStacked:
-                Config.SectionsStacked = id == CmdStacked;
-                (WidgetHost.Content as ComboView)?.Build();
-                _manager.SaveSoon();
-                break;
-            case CmdSectionFolder:
-                if (_section is { } folderSection) (WidgetHost.Content as ComboView)?.ChangeFolder(folderSection.Config);
-                break;
-            case CmdFpsSetup: _ = Fps.SetupAsync(); break;
-            case int v when v >= CmdPlayerBase && v < CmdPlayerBase + playerActions.Count:
-                playerActions[v - CmdPlayerBase](TargetConfig);
-                SectionChanged();
-                break;
-            case CmdNewSubHaven: NewSubHaven(); break;
-            case CmdOpenInside:
-                Config.OpenInside = !Config.OpenInside;
-                _inside.Clear();
-                _iconCache.Clear();
-                ShowFolder();
-                _manager.SaveSoon();
-                break;
-            case CmdOnlineCovers:
-                Config.OnlineCovers = !Config.OnlineCovers;
+            if (id >= CmdOpacityBase && id <= CmdOpacityBase + 100) { Config.Opacity = id - CmdOpacityBase; LookChanged(); return; }
+            if (id >= CmdStyleBase && id < CmdStyleBase + FenceLook.Styles.Length) { Config.Style = FenceLook.Styles[id - CmdStyleBase].Id; LookChanged(); return; }
+            if (id >= CmdColorBase && id < CmdColorBase + FenceLook.Palette.Length) { Config.Color = FenceLook.Palette[id - CmdColorBase].Hex; LookChanged(); return; }
+            if (id >= CmdIconBase && id < CmdSortBase) { Config.IconSize = id - CmdIconBase; LookChanged(); return; }
+            if (id >= CmdSortBase && id < CmdSortBase + SortModes.Length)
+            {
+                Tab.SortBy = SortModes[id - CmdSortBase].Id;
                 Refresh();
                 _manager.SaveSoon();
-                break;
-            case int v when v >= CmdChannelBase && v < CmdChannelBase + ChannelPalette.Length:
-                SetChannelColor(ChannelPalette[v - CmdChannelBase].Hex);
-                break;
-            case CmdChannelReset: SetChannelColor(null); break;
-            case CmdChannelCustom:
-            {
-                using var dlg = new System.Windows.Forms.ColorDialog { FullOpen = true };
-                if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK)
-                    SetChannelColor(FenceLook.ToHex(Color.FromRgb(dlg.Color.R, dlg.Color.G, dlg.Color.B)));
-                break;
+                return;
             }
-            case CmdTitleAlways: Config.TitleMode = ""; LookChanged(); break;
-            case CmdTitleHover: Config.TitleMode = "Hover"; LookChanged(); break;
-            case CmdTitleNone: Config.TitleMode = "Hidden"; LookChanged(); break;
-            case CmdAlignLeft: Config.Align = ""; LookChanged(); break;
-            case CmdAlignCenter: Config.Align = "Center"; LookChanged(); break;
-            case CmdAlignRight: Config.Align = "Right"; LookChanged(); break;
-            case CmdAddTab: _manager.AddTab(this); break;
-            case CmdRemoveTab: ConfirmRemoveTab(); break;
-            case CmdCalendarSetup: Agenda.CalendarSetup.Open(); break;
-            case CmdSettings: _manager.OpenSettings(); break;
-            case CmdRemoveFence: ConfirmRemove(); break;
+
+            switch (id)
+            {
+                case CmdCollapse: ToggleCollapsed(); break;
+                case CmdLock: SetLocked(!Config.Locked); break;
+                case CmdGridEditor: _manager.OpenGridEditor(); break;
+                case CmdLinkToggle: LinkButton_Click(this, new RoutedEventArgs()); break;
+                case CmdEdgeDock:
+                    Config.NoEdgeDock = !Config.NoEdgeDock;
+                    if (Config.NoEdgeDock) Undock();
+                    else UpdateDock();
+                    _manager.SaveSoon();
+                    break;
+                case CmdStyleDefault: Config.Style = null; LookChanged(); break;
+                case CmdColorDefault: Config.Color = null; LookChanged(); break;
+                case CmdOpacityDefault: Config.Opacity = null; LookChanged(); break;
+                case CmdIconDefault: Config.IconSize = null; LookChanged(); break;
+                case CmdLabels: Config.ShowLabels = !EffLabels; LookChanged(); break;
+                case CmdTitleDefault: Config.TitleBottom = null; LookChanged(); break;
+                case CmdTitleTop: Config.TitleBottom = false; LookChanged(); break;
+                case CmdTitleBottom: Config.TitleBottom = true; LookChanged(); break;
+                case CmdCustomColor: PickCustomColor(); break;
+                case CmdRenameFence: BeginTitleEdit(); break;
+                case CmdDetachTab: _manager.DetachTab(this, Config.ActiveTab); break;
+                case CmdChangeFolder: ChangeFolder(); break;
+                case CmdOpenFolder:
+                    var folder = !Config.IsWidget && Directory.Exists(Folder) ? Folder : null;
+                    if (folder != null)
+                        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
+                    break;
+                case CmdRefresh:
+                    if (Config.Widget == "Calendar") _ = Agenda.CalendarService.RefreshAsync();
+                    else Refresh();
+                    break;
+                case CmdNewFence: _manager.CreateFence(null); break;
+                case CmdNewMedia: _manager.CreateWidget("Media"); break;
+                case CmdNewCalendar: _manager.CreateWidget("Calendar"); break;
+                case CmdNewInbox: _manager.CreateWidget("Inbox"); break;
+                case CmdNewClock: _manager.CreateWidget("Clock"); break;
+                case CmdNewNote: _manager.CreateWidget("Note"); break;
+                case CmdNewSystem: _manager.CreateWidget("System"); break;
+                case CmdCoverView:
+                    Config.CoverView = !Config.CoverView;
+                    _items.Clear();
+                    LookChanged();
+                    break;
+                case CmdLookPanel: LookWindow.Open(this, _manager); break;
+                case CmdSeconds: TargetConfig.ClockSeconds = !TargetConfig.ClockSeconds; ClockChanged(); break;
+                case CmdConverter: TargetConfig.ClockConverter = !TargetConfig.ClockConverter; ClockChanged(); break;
+                case int z when z >= CmdZoneBase && z < CmdZoneBase + Zones.All.Length:
+                    var zone = Zones.All[z - CmdZoneBase].Key;
+                    if (TargetConfig.ClockZones.RemoveAll(k => Zones.KeyOf(k) == zone) == 0) TargetConfig.ClockZones.Add(zone);
+                    ClockChanged();
+                    break;
+                case int v when v >= CmdClockLayout && v < CmdClockLayout + ClockView.Layouts.Length:
+                    TargetConfig.ClockLayout = ClockView.Layouts[v - CmdClockLayout].Id; ClockChanged(); break;
+                case int v when v >= CmdClockWeight && v < CmdClockWeight + ClockView.Weights.Length:
+                    TargetConfig.ClockWeight = ClockView.Weights[v - CmdClockWeight].Id; ClockChanged(); break;
+                case int v when v >= CmdClockFont && v < CmdClockFont + ClockView.Fonts.Length:
+                    TargetConfig.ClockFont = ClockView.Fonts[v - CmdClockFont].Id; ClockChanged(); break;
+                case int v when v >= CmdClockAccent && v < CmdClockAccent + ClockView.Accents.Length:
+                    TargetConfig.ClockAccent = ClockView.Accents[v - CmdClockAccent].Id; ClockChanged(); break;
+                case CmdNoDate: TargetConfig.ClockNoDate = !TargetConfig.ClockNoDate; ClockChanged(); break;
+                case Cmd12h: TargetConfig.Clock12h = !TargetConfig.Clock12h; ClockChanged(); break;
+                case CmdEditCountdown: (TargetView as CountdownView)?.Edit(); break;
+                case CmdNewCountdown: _manager.CreateWidget("Countdown"); break;
+                case int v when v >= CmdBlockBase && v < CmdBlockBase + blockIds.Count:
+                    var block = blockIds[v - CmdBlockBase];
+                    if (!TargetConfig.SystemBlocks.Remove(block)) TargetConfig.SystemBlocks.Add(block);
+                    (TargetView as SystemView)?.Build();
+                    _manager.SaveSoon();
+                    break;
+                case int v when v >= CmdBarBase && v < CmdBarBase + SystemView.Bars.Length:
+                    TargetConfig.BarStyle = SystemView.Bars[v - CmdBarBase].Id;
+                    SectionChanged();
+                    break;
+                case CmdArrangeBlocks: (TargetView as SystemView)?.StartArranging(); break;
+                case CmdGetHwInfo:
+                    Process.Start(new ProcessStartInfo("https://www.hwinfo.com/download/") { UseShellExecute = true });
+                    break;
+                case CmdNewMixer: _manager.CreateWidget("Mixer"); break;
+                case CmdNewDevices: _manager.CreateWidget("Devices"); break;
+                case CmdNewBrightness: _manager.CreateWidget("Brightness"); break;
+                case CmdMixerBrightness:
+                    TargetConfig.MixerBrightness = !TargetConfig.MixerBrightness;
+                    (TargetView as MixerView)?.Rebuild();
+                    _manager.SaveSoon();
+                    break;
+                case CmdMixerLying:
+                case CmdMixerUpright:
+                    TargetConfig.MixerUpright = id == CmdMixerUpright;
+                    (TargetView as MixerView)?.Rebuild();
+                    _manager.SaveSoon();
+                    break;
+                case CmdNewCombo: _manager.CreateWidget("Combo"); break;
+                case int v when v >= CmdSectionBase && v < CmdSectionBase + ComboView.Kinds.Length:
+                    AddSection(ComboView.Kinds[v - CmdSectionBase].Id);
+                    break;
+                case CmdRemoveSection:
+                    if (_section is { } gone) (WidgetHost.Content as ComboView)?.Remove(gone.Config);
+                    break;
+                case CmdSideBySide:
+                case CmdStacked:
+                    Config.SectionsStacked = id == CmdStacked;
+                    (WidgetHost.Content as ComboView)?.Build();
+                    _manager.SaveSoon();
+                    break;
+                case CmdSectionFolder:
+                    if (_section is { } folderSection) (WidgetHost.Content as ComboView)?.ChangeFolder(folderSection.Config);
+                    break;
+                case CmdFpsSetup: _ = Fps.SetupAsync(); break;
+                case int v when v >= CmdPlayerBase && v < CmdPlayerBase + playerActions.Count:
+                    playerActions[v - CmdPlayerBase](TargetConfig);
+                    SectionChanged();
+                    break;
+                case CmdNewSubHaven: NewSubHaven(); break;
+                case CmdOpenInside:
+                    Config.OpenInside = !Config.OpenInside;
+                    _inside.Clear();
+                    _iconCache.Clear();
+                    ShowFolder();
+                    _manager.SaveSoon();
+                    break;
+                case CmdOnlineCovers:
+                    Config.OnlineCovers = !Config.OnlineCovers;
+                    Refresh();
+                    _manager.SaveSoon();
+                    break;
+                case int v when v >= CmdChannelBase && v < CmdChannelBase + ChannelPalette.Length:
+                    SetChannelColor(ChannelPalette[v - CmdChannelBase].Hex);
+                    break;
+                case CmdChannelReset: SetChannelColor(null); break;
+                case CmdChannelCustom:
+                {
+                    using var dlg = new System.Windows.Forms.ColorDialog { FullOpen = true };
+                    if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                        SetChannelColor(FenceLook.ToHex(Color.FromRgb(dlg.Color.R, dlg.Color.G, dlg.Color.B)));
+                    break;
+                }
+                case CmdTitleAlways: Config.TitleMode = ""; LookChanged(); break;
+                case CmdTitleHover: Config.TitleMode = "Hover"; LookChanged(); break;
+                case CmdTitleNone: Config.TitleMode = "Hidden"; LookChanged(); break;
+                case CmdAlignLeft: Config.Align = ""; LookChanged(); break;
+                case CmdAlignCenter: Config.Align = "Center"; LookChanged(); break;
+                case CmdAlignRight: Config.Align = "Right"; LookChanged(); break;
+                case CmdAddTab: _manager.AddTab(this); break;
+                case CmdRemoveTab: ConfirmRemoveTab(); break;
+                case CmdCalendarSetup: Agenda.CalendarSetup.Open(); break;
+                case CmdSettings: _manager.OpenSettings(); break;
+                case CmdRemoveFence: ConfirmRemove(); break;
+            }
         }
+        return (custom, Run);
     }
+
+    // ------------------------------------------------------------------ setup window
+
+    /// <summary>The section of a combo haven the setup window was opened for.</summary>
+    internal FenceConfig? SetupSection => _section?.Config;
+
+    /// <summary>
+    /// The settings out of the menu, sorted for the setup window: extra look choices, content of the haven,
+    /// and the options of the widget (or combo section) it was opened for.
+    /// </summary>
+    internal (List<MenuEntry> Look, List<MenuEntry> Content, List<MenuEntry> Widget, Action<int> Run) SetupEntries(FenceConfig? section)
+    {
+        _section = (WidgetHost.Content as ComboView)?.Part(section);
+        _channel = null;
+        var (all, run) = BuildMenu();
+        var look = new List<MenuEntry>();
+        var content = new List<MenuEntry>();
+        var widget = new List<MenuEntry>();
+        foreach (var m in all)
+        {
+            if (m.Id == 0 && m.Sub == null) continue; // separators
+            var first = m.Sub?.FirstOrDefault(s => s.Id != 0)?.Id ?? 0;
+            if (first == CmdTitleDefault)
+                look.Add(m with { Sub = m.Sub!.Where(s => s.Id is CmdTitleAlways or CmdTitleHover or CmdTitleNone).ToList() });
+            else if (first == CmdAlignLeft) look.Add(m);
+            else if (first == CmdSortBase || m.Id is CmdCoverView or CmdOnlineCovers or CmdOpenInside or CmdChangeFolder or CmdCalendarSetup
+                     or CmdRefresh or CmdNewSubHaven
+                     || (m.Id == CmdEdgeDock && m.Enabled))
+                content.Add(m);
+            else if (first is CmdStyleDefault or CmdColorDefault or CmdOpacityDefault or CmdIconDefault or CmdNewInbox) continue;
+            else if (m.Id is CmdCollapse or CmdEdgeDock or CmdLock or CmdGridEditor or CmdLinkToggle or CmdLookPanel or CmdRenameFence
+                     or CmdAddTab or CmdDetachTab or CmdRemoveTab or CmdOpenFolder or CmdRemoveSection
+                     or CmdNewFence or CmdNewMedia or CmdNewCalendar or CmdSettings or CmdRemoveFence) continue;
+            else widget.Add(m);
+        }
+        // the player parts of a whole media haven already are on the look page
+        if (section == null && Config.Widget == "Media") widget.RemoveAll(m => m.Sub != null);
+        return (look, content, widget, run);
+    }
+
+    /// <summary>Commands that go on on the haven itself, where the setup window would be in the way.</summary>
+    internal static bool ClosesSetup(int id) => id == CmdArrangeBlocks;
+
+    /// <summary>Checked entries that are a plain on/off switch.</summary>
+    internal static bool IsSwitch(int id) =>
+        id is CmdSeconds or CmdConverter or CmdNoDate or Cmd12h or CmdCoverView or CmdOnlineCovers or CmdOpenInside or CmdEdgeDock or CmdMixerBrightness;
 
     void ClockChanged()
     {

@@ -35,7 +35,8 @@ A haven is a window on the desktop that shows a folder inside `DeskHaven` in you
 | Move | Drag the title |
 | Collapse | Double-click the title |
 | Make tabs | Drag a title onto another haven's title |
-| Look, sort order, lock, rename | Right-click the haven |
+| Look, sort order, widget options | Right-click the haven → “Set up haven…” |
+| Lock, collapse, rename, add new things | Right-click the haven |
 | Bring back a removed haven | Menu next to the clock → “Restore removed DeskHavens” |
 
 **Attaching:** Havens snap to each other, take on a similar height or width, and then move together. To separate them, click the chain icon in the title bar (appears on hover), right-click → "Detach from neighbours"; on widgets without a title the chain shows on the connected edge when you hover, or drag one out while holding Alt. A detached haven stays detached while it touches others.
@@ -50,7 +51,7 @@ A haven is a window on the desktop that shows a folder inside `DeskHaven` in you
 
 ![Edit mode: havens and widgets in different styles sit exactly on the grid cells](images-en/grid.png)
 
-**Screen edge:** A haven pushed to the edge of the screen can collapse. You can turn this off per haven by right-clicking it, or for all of them in the settings.
+**Screen edge:** A haven pushed to the edge of the screen can collapse. You can turn this off per haven under “Set up haven…” → Content, or for all of them in the settings.
 
 ## Styles
 
@@ -58,7 +59,7 @@ Sharp, Rounded, Crystal, Candy and Studio, each with its own color and opacity. 
 
 ![Four of the styles](images-en/designs.png)
 
-**Try it out:** right-click a haven → “Adjust look…”. Every click on style, color or opacity shows on the haven at once. More options are under [look in detail](#look-in-detail).
+**Try it out:** right-click a haven → “Set up haven…”. The window has the pages Appearance, Content and Widget. Every click on style, color or opacity shows on the haven at once. More options are under [look in detail](#look-in-detail).
 
 ## Settings
 
@@ -72,7 +73,7 @@ These are the defaults for all havens. Whatever you set on a single haven takes 
 
 ## Games haven
 
-Right-click a haven:
+“Set up haven…” → Content:
 
 - **Sort by → Last played**: what you started last is on top. For Steam shortcuts Steam's own record counts as well.
 - **Show game covers**: large covers instead of icons. The pictures come
@@ -100,7 +101,7 @@ If genre detection is checked, game names or Steam IDs are sent to Steam and Ste
 
 ### Media player
 
-Menu → “New media player”. Shows and controls whatever runs through the Windows media controls, for example Spotify, YouTube in the browser or VLC. No sign-in needed. Build its look from single parts by right-click, or take a preset (see [look in detail](#look-in-detail)).
+Menu → “New media player”. Shows and controls whatever runs through the Windows media controls, for example Spotify, YouTube in the browser or VLC. No sign-in needed. Build its look from single parts under “Set up haven…”, or take a preset (see [look in detail](#look-in-detail)).
 
 ### Calendar
 
@@ -127,7 +128,7 @@ Menu → “More widgets”.
 
 ![Clocks in four styles and two countdowns](images-en/clock.png)
 
-**Clock**, by right-click:
+**Clock**, under “Set up haven…” → Widget:
 
 - **Clock face**: classic, stacked or analog. Plus font weight, font, accent color, seconds, date and a 12-hour display with AM/PM.
 - **Time zones**: named the way game announcements name them, such as UTC, CET, PT, ET or JST. DeskHaven accounts for daylight saving time itself.
@@ -139,22 +140,22 @@ Drag the window larger for more rows.
 
 ### System
 
-Right-click → “Values shown”: processor, memory, graphics card, GPU temperature, CPU temperature, FPS, network, uptime and each drive on its own. “Bar style” picks wide bars, segments, a fine line or rings.
+“Set up haven…” → Widget → “Values shown”: processor, memory, graphics card, GPU temperature, CPU temperature, FPS, network, uptime and each drive on its own. “Bar style” picks wide bars, segments, a fine line or rings.
 
-**Arranging**: right-click → “Arrange values…”. The values get a frame and can be dragged to where you want them, in every style and bar style. “Done” ends arranging.
+**Arranging**: “Set up haven…” → Widget → “Arrange values…”. The values get a frame and can be dragged to where you want them, in every style and bar style. “Done” ends arranging.
 
 ![Arranging values in the Square, Rounded with rings, Crystal, Candy and Studio styles](images-en/system-arrange.png)
 
 - **GPU temperature**: comes straight from the driver on NVIDIA. On other graphics cards, use HWiNFO as for the CPU.
-- **CPU temperature**: needs HWiNFO. In its sensor window, right-click the value and share it for “Gadget”. Right-click in the widget → “Get HWiNFO (for CPU temperature)…” opens the download page.
-- **FPS**: right-click → “Set up FPS…”.
+- **CPU temperature**: needs HWiNFO. In its sensor window, right-click the value and share it for “Gadget”. “Set up haven…” → Widget → “Get HWiNFO (for CPU temperature)…” opens the download page.
+- **FPS**: “Set up haven…” → Widget → “Set up FPS…”.
   - After you agree, DeskHaven downloads Intel's PresentMon and adds your account to the group “Performance Log Users” once, with admin rights. Then sign out of Windows and back in once.
   - It counts the frames of the program in front. Nothing is injected into games.
   - PresentMon only runs while the FPS are on screen.
 
 ### Screen brightness
 
-Menu → “More widgets” → “Screen brightness”: one fader per monitor and, with several, one for all, lying or upright (right-click). The volume mixer can show them too: right-click → “Also show screen brightness”. Also available as a section in a combo haven.
+Menu → “More widgets” → “Screen brightness”: one fader per monitor and, with several, one for all, lying or upright (“Set up haven…”). The volume mixer can show them too: “Set up haven…” → Widget → “Also show screen brightness”. Also available as a section in a combo haven.
 
 - External monitors are controlled over DDC/CI. If a monitor is missing, turn DDC/CI on in its own menu. Some TVs, adapters and docks do not pass it through.
 - Laptop displays are controlled through Windows.
@@ -167,7 +168,7 @@ Menu → “More widgets” → “Screen brightness”: one fader per monitor a
 
 - **Volume mixer**:
   - One fader for everything and one per program that is playing sound, on other output devices too.
-  - Click a name to mute it. By right-click the faders lie or stand upright.
+  - Click a name to mute it. Under “Set up haven…” the faders lie or stand upright.
 - **Audio output**: lists the playback devices. A click makes one the default.
 
 **Own colors**: right-click a fader or system value → “Color”. Works in every style; in the mixer the color stays with the program.
@@ -178,23 +179,23 @@ Menu → “More widgets” → “Combo haven (several sections)”. Several wi
 
 ![Combo havens side by side and stacked, sub-havens below](images-en/combo.png)
 
-- **Right-click → “Add section”**: folder, player, clock, countdown, system, mixer, audio output, calendar, note or inbox.
+- **“Set up haven…” → Widget → “Add section”**: folder, player, clock, countdown, system, mixer, audio output, calendar, note or inbox.
 - **Arranging sections**: side by side or stacked. Drag the dividers with the mouse. Pulling an outer edge changes only the section at that edge; the others stay as they are. With the grid, dividers hop from cell to cell and land on a grid line, and "Align everything to the grid" aligns them too.
-- **Right-click inside a section**: shows that section's own settings, for example the time zones of its clock or its bars.
+- **Right-click inside a section**: → “Set up haven…” shows that section's own settings, for example the time zones of its clock or its bars.
 
 ## Sub-havens
 
-Right-click → “Open folders inside the haven”: subfolders show as a tile with a preview and open inside the haven. The button at the bottom left or Backspace goes back. “New sub-haven” creates a subfolder right away.
+“Set up haven…” → Content → “Open folders inside the haven”: subfolders show as a tile with a preview and open inside the haven. The button at the bottom left or Backspace goes back. “New sub-haven” creates a subfolder right away.
 
 ## Look in detail
 
-Right-click a haven:
+Under “Set up haven…” → Appearance; tabs by right-click:
 
 - **Title**: always shown, only on hover, or no title. Without a title, move the haven by dragging a free spot.
 - **Alignment**: content left, centered or right.
 - **New tab / Remove tab…**: add tabs directly and remove them again. Removed tabs can be restored like havens.
 
-In “Adjust look…” as well:
+Also on the Appearance page:
 
 - **Scroll bar**: fine, wide, square, round or invisible, in a color of your choice.
 - **Player**: cover shape, arrangement, text alignment, buttons, progress bar, artist and source one by one. The presets Classic, Slim, Poster, Record and Segments set them all at once.
