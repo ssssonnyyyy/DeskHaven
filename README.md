@@ -5,6 +5,7 @@
 Desktop-Organizer für Windows 10/11: Havens bündeln Dateien und Verknüpfungen direkt auf dem Desktop.
 
 - Havens mit eigenem Ordner, Tabs, Unter-Havens, Andocken, Einklappen, Sperren
+- Bearbeitungsmodus mit einstellbarem Raster: Havens und Widgets springen von Zelle zu Zelle
 - Fünf Designs (Kantig, Abgerundet, Kristall, Bonbon, Studio), Farben, Deckkraft, Titel und Scrollleisten nach Wunsch
 - Kombi-Havens: mehrere Widgets und Ordner in einem Fenster
 - Assistent zum automatischen Sortieren des Desktops

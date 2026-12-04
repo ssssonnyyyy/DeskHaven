@@ -81,6 +81,10 @@
         <CheckBox x:Name="SnapBox" Content="{local:Tr 'Magnetisch ausrichten und aneinanderhängen'}" Click="AnyChanged" />
         <TextBlock Style="{StaticResource Hint}"
                    Text="{local:Tr 'DeskHavens, die sich berühren, bewegen sich zusammen. Mit gedrückter Alt-Taste ziehst du eines allein heraus. Titel auf einen anderen Titel ziehen = stapeln (Tabs).'}" />
+        <CheckBox x:Name="GridBox" Content="{local:Tr 'Immer am Raster einrasten'}" Click="AnyChanged" />
+        <TextBlock Style="{StaticResource Hint}"
+                   Text="{local:Tr 'Havens springen beim Verschieben und Vergrößern von Zelle zu Zelle. Zellengröße und Abstand stellst du unter „Anordnen mit Raster“ ein.'}" />
+        <Button Content="{local:Tr 'Anordnen mit Raster…'}" Click="Grid_Click" HorizontalAlignment="Left" Margin="0,0,0,10" />
         <CheckBox x:Name="ProtectBox" Content="{local:Tr 'Löschschutz'}" Click="AnyChanged" />
         <TextBlock Style="{StaticResource Hint}"
                    Text="{local:Tr 'Fragt vor jedem Löschen nach, löscht nie endgültig (nur in den Papierkorb), und gesperrte DeskHavens lassen sich nicht entfernen.'}" />

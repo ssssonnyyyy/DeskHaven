@@ -25,6 +25,11 @@ public sealed class GlobalSettings
     /// <summary>The default color follows the desktop background.</summary>
     public bool WallpaperColor { get; set; }
 
+    /// <summary>Arrangement grid: cell size and gap in DIPs; SnapToGrid keeps snapping on outside the edit mode.</summary>
+    public int GridSize { get; set; } = GridSnap.DefaultSize;
+    public int GridGap { get; set; } = GridSnap.DefaultGap;
+    public bool SnapToGrid { get; set; }
+
     /// <summary>"" = follow Windows, "de", "en".</summary>
     public string Language { get; set; } = "";
 }

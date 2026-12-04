@@ -36,6 +36,7 @@ public partial class SettingsWindow : Window
         DockBox.IsChecked = S.DockAtScreenEdge;
         DrawBox.IsChecked = S.DrawToCreate;
         SnapBox.IsChecked = S.SnapToFences;
+        GridBox.IsChecked = S.SnapToGrid;
         ProtectBox.IsChecked = S.DeleteProtection;
         AutostartBox.IsChecked = Autostart.IsEnabled();
         SearchBox.IsChecked = S.QuickSearch;
@@ -102,6 +103,8 @@ public partial class SettingsWindow : Window
             SetColor(FenceLook.ToHex(Color.FromRgb(dlg.Color.R, dlg.Color.G, dlg.Color.B)));
     }
 
+    void Grid_Click(object sender, RoutedEventArgs e) => _manager.OpenGridEditor();
+
     void AnyChanged(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
@@ -112,6 +115,7 @@ public partial class SettingsWindow : Window
         S.DockAtScreenEdge = DockBox.IsChecked == true;
         S.DrawToCreate = DrawBox.IsChecked == true;
         S.SnapToFences = SnapBox.IsChecked == true;
+        if (sender == GridBox) S.SnapToGrid = GridBox.IsChecked == true; // the edit mode panel can change it too
         S.DeleteProtection = ProtectBox.IsChecked == true;
         S.QuickSearch = SearchBox.IsChecked == true;
         S.WallpaperColor = WallpaperBox.IsChecked == true;

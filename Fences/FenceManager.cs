@@ -713,6 +713,48 @@ public sealed class FenceManager
         _sortWizard.Activate();
     }
 
+    // ------------------------------------------------------------------ arrangement grid
+
+    GridEditor? _gridEditor;
+
+    /// <summary>The edit mode with the visible grid is open.</summary>
+    public bool EditMode => _gridEditor != null;
+
+    /// <summary>Moving and resizing snap to the grid: in the edit mode, or always if the user wants it.</summary>
+    internal bool GridActive => EditMode || Settings.SnapToGrid;
+
+    public void OpenGridEditor()
+    {
+        if (_gridEditor != null) { _gridEditor.Activate(); return; }
+        _gridEditor = new GridEditor(this);
+        _gridEditor.Closed += (_, _) => _gridEditor = null;
+        _gridEditor.Show();
+        _gridEditor.Activate();
+    }
+
+    internal void GridToBottom() => _gridEditor?.GridToBottom();
+
+    internal Dictionary<FenceWindow, (RECT Rect, int Height)> Placements()
+    {
+        var result = new Dictionary<FenceWindow, (RECT, int)>();
+        foreach (var w in _windows)
+            if (w.Placement() is { } p) result[w] = p;
+        return result;
+    }
+
+    internal void RestorePlacements(Dictionary<FenceWindow, (RECT Rect, int Height)> placements)
+    {
+        foreach (var (w, p) in placements)
+            if (_windows.Contains(w)) w.Restore(p);
+        SaveSoon();
+    }
+
+    internal void AlignAllToGrid()
+    {
+        foreach (var w in _windows) w.AlignToGrid();
+        SaveSoon();
+    }
+
     // ------------------------------------------------------------------ used by the sort wizard
 
     internal List<RECT> HavenRects() => _windows.Select(w => w.GetRect()).ToList();

@@ -2,6 +2,12 @@
 
 [English below](#changes-english)
 
+## Unveröffentlicht
+
+### Neu
+
+- **Anordnen mit Raster**: ein Bearbeitungsmodus, der den Desktop leicht abdunkelt und ein Raster zeigt. Havens und Widgets springen beim Verschieben von Zelle zu Zelle und wachsen oder schrumpfen am Rand um ganze Zellen. Zellengröße und Abstand sind einstellbar, „Alle ans Raster ausrichten“ ordnet alles auf einmal (mit Rückgängig). Auf Wunsch rastet alles auch danach weiter ein.
+
 ## 0.1.8 – 4. Dezember 2026
 
 Version 0.1.7 wurde nicht veröffentlicht; alles daraus steckt in 0.1.8.
@@ -84,6 +90,12 @@ Version 0.1.7 wurde nicht veröffentlicht; alles daraus steckt in 0.1.8.
 ---
 
 # Changes (English)
+
+## Unreleased
+
+### New
+
+- **Arrange on grid**: an edit mode that dims the desktop a little and shows a grid. Havens and widgets hop from cell to cell when moved and grow or shrink by whole cells at their edges. Cell size and gap can be set, "Align everything to the grid" arranges it all at once (with undo). Optionally, everything keeps snapping afterwards.
 
 ## 0.1.8 – December 4, 2026
 

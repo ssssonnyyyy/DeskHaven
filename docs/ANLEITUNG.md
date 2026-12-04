@@ -40,6 +40,16 @@ Ein Haven ist ein Fenster auf dem Desktop, das einen Ordner unter `DeskHaven` in
 
 **Verbinden:** Havens rasten aneinander ein, übernehmen dabei eine ähnliche Höhe oder Breite und bewegen sich dann gemeinsam. Zum Trennen auf das Kettensymbol in der Titelleiste klicken (erscheint beim Darüberfahren) oder ein Haven mit gedrückter Alt-Taste herausziehen.
 
+**Raster:** Menü neben der Uhr oder Rechtsklick auf ein Haven → „Anordnen mit Raster…“ startet den Bearbeitungsmodus. Der Desktop wird etwas abgedunkelt und zeigt die Rasterzellen. Beim Verschieben springt ein Haven von Zelle zu Zelle; ziehst du am Rand, wächst oder schrumpft es um ganze Zellen, je nachdem, wie weit du ziehst.
+
+- **Zellengröße** und **Abstand zwischen Havens** stellst du im kleinen Fenster ein; das Raster ändert sich sofort mit.
+- **Alle ans Raster ausrichten** setzt jedes Haven und Widget auf die nächsten Zellen. Danach folgen alle live, wenn du die Zellengröße änderst. **Anordnung von vorher wiederherstellen** macht das rückgängig.
+- Gesperrte Havens und am Bildschirmrand eingeklappte Havens bleiben, wo sie sind.
+- **Auch nach dem Bearbeiten am Raster einrasten** (oder in den Einstellungen „Immer am Raster einrasten“) lässt das Raster unsichtbar weiterwirken.
+- „Fertig“ oder Esc beendet den Bearbeitungsmodus.
+
+![Bearbeitungsmodus: Havens und Widgets in verschiedenen Designs sitzen genau auf den Rasterzellen](bilder/raster.png)
+
 **Am Bildschirmrand:** Ein an den Rand geschobenes Haven klappt auf Wunsch ein. Das lässt sich pro Haven per Rechtsklick oder für alle in den Einstellungen abschalten.
 
 ## Designs

@@ -40,6 +40,16 @@ A haven is a window on the desktop that shows a folder inside `DeskHaven` in you
 
 **Attaching:** Havens snap to each other, take on a similar height or width, and then move together. To separate them, click the chain icon in the title bar (appears on hover) or drag one out while holding Alt.
 
+**Grid:** The tray menu next to the clock, or a right-click on a haven → "Arrange on grid…" starts the edit mode. The desktop dims a little and shows the grid cells. A haven you move hops from cell to cell; pull an edge and it grows or shrinks by whole cells, depending on how far you pull.
+
+- Set the **cell size** and the **gap between havens** in the small window; the grid follows at once.
+- **Align everything to the grid** puts every haven and widget onto the nearest cells. After that, they all follow live when you change the cell size. **Restore the previous arrangement** undoes it.
+- Locked havens and havens folded at the screen edge stay where they are.
+- **Keep snapping to the grid after editing** (or "Always snap to the grid" in the settings) keeps the grid working while it is hidden.
+- "Done" or Esc ends the edit mode.
+
+![Edit mode: havens and widgets in different styles sit exactly on the grid cells](images-en/grid.png)
+
 **Screen edge:** A haven pushed to the edge of the screen can collapse. You can turn this off per haven by right-clicking it, or for all of them in the settings.
 
 ## Styles

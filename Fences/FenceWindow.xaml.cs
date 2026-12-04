@@ -26,7 +26,7 @@ public partial class FenceWindow : Window
               CmdNewFence = 0x8005, CmdRemoveFence = 0x8006, CmdLock = 0x8007, CmdCollapse = 0x8008,
               CmdDetachTab = 0x8009, CmdSettings = 0x800A, CmdLabels = 0x800B, CmdCustomColor = 0x800C,
               CmdColorDefault = 0x800D, CmdStyleDefault = 0x800E, CmdOpacityDefault = 0x800F, CmdIconDefault = 0x8010,
-              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C, CmdPickCover = 0x801D, CmdClearCover = 0x801E, CmdLookPanel = 0x801F, CmdSeconds = 0x8020, CmdConverter = 0x8021, CmdZoneBase = 0x8600, CmdAddTab = 0x8030, CmdRemoveTab = 0x8031, CmdAlignLeft = 0x8032, CmdAlignCenter = 0x8033, CmdAlignRight = 0x8034, CmdTitleAlways = 0x8035, CmdTitleHover = 0x8036, CmdTitleNone = 0x8037, CmdNewCountdown = 0x8038, CmdGetHwInfo = 0x803C, CmdBlockBase = 0x8750, CmdBarBase = 0x87A0, CmdNewMixer = 0x803D, CmdNewDevices = 0x803E, CmdNewCombo = 0x8041, CmdOpenInside = 0x8042, CmdNewSubHaven = 0x8043, CmdRemoveSection = 0x8044, CmdStacked = 0x8045, CmdSideBySide = 0x8046, CmdSectionFolder = 0x8047, CmdFpsSetup = 0x8048, CmdOnlineCovers = 0x8049, CmdPlayerBase = 0x8800, CmdChannelBase = 0x8900, CmdChannelCustom = 0x8940, CmdChannelReset = 0x8941, CmdSectionBase = 0x87C0, CmdMixerLying = 0x803F, CmdMixerUpright = 0x8040, CmdEditCountdown = 0x8039, CmdNoDate = 0x803A, Cmd12h = 0x803B, CmdClockLayout = 0x8700, CmdClockWeight = 0x8710, CmdClockFont = 0x8720, CmdClockAccent = 0x8730,
+              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C, CmdPickCover = 0x801D, CmdClearCover = 0x801E, CmdLookPanel = 0x801F, CmdSeconds = 0x8020, CmdConverter = 0x8021, CmdZoneBase = 0x8600, CmdAddTab = 0x8030, CmdRemoveTab = 0x8031, CmdAlignLeft = 0x8032, CmdAlignCenter = 0x8033, CmdAlignRight = 0x8034, CmdTitleAlways = 0x8035, CmdTitleHover = 0x8036, CmdTitleNone = 0x8037, CmdNewCountdown = 0x8038, CmdGetHwInfo = 0x803C, CmdBlockBase = 0x8750, CmdBarBase = 0x87A0, CmdNewMixer = 0x803D, CmdNewDevices = 0x803E, CmdNewCombo = 0x8041, CmdOpenInside = 0x8042, CmdNewSubHaven = 0x8043, CmdRemoveSection = 0x8044, CmdStacked = 0x8045, CmdSideBySide = 0x8046, CmdSectionFolder = 0x8047, CmdFpsSetup = 0x8048, CmdOnlineCovers = 0x8049, CmdGridEditor = 0x804A, CmdPlayerBase = 0x8800, CmdChannelBase = 0x8900, CmdChannelCustom = 0x8940, CmdChannelReset = 0x8941, CmdSectionBase = 0x87C0, CmdMixerLying = 0x803F, CmdMixerUpright = 0x8040, CmdEditCountdown = 0x8039, CmdNoDate = 0x803A, Cmd12h = 0x803B, CmdClockLayout = 0x8700, CmdClockWeight = 0x8710, CmdClockFont = 0x8720, CmdClockAccent = 0x8730,
               CmdOpacityBase = 0x8100, CmdStyleBase = 0x8200, CmdColorBase = 0x8300, CmdIconBase = 0x8400,
               CmdSortBase = 0x8500;
 
@@ -449,7 +449,13 @@ public partial class FenceWindow : Window
             return menuResult;
         }
         const int WM_DISPLAYCHANGE = 0x007E, WM_SYSCOMMAND = 0x0112, SC_MINIMIZE = 0xF020, WM_SIZE = 0x0005, SIZE_MINIMIZED = 1;
-        if (msg == WM_WINDOWPOSCHANGING) DesktopLayer.EnforceBottom(lParam);
+        if (msg == WM_WINDOWPOSCHANGING)
+        {
+            DesktopLayer.EnforceBottom(lParam);
+            // The grid of the edit mode must stay below the havens when one of them goes to the bottom.
+            if (_manager.EditMode && (System.Runtime.InteropServices.Marshal.PtrToStructure<WINDOWPOS>(lParam).flags & SWP_NOZORDER) == 0)
+                Dispatcher.BeginInvoke(new Action(_manager.GridToBottom), DispatcherPriority.Background);
+        }
         else if (msg == WM_DISPLAYCHANGE) DisplayChanged();
         else if (msg == DesktopLayer.TaskbarCreatedMessage) DesktopLayer.Attach(hwnd); // Explorer restarted
         // Desktop widgets never minimize (Win+M, "minimize all", shell tricks).
@@ -688,6 +694,19 @@ public partial class FenceWindow : Window
         var r = _resizeRect;
         int left = r.Left, top = r.Top, right = r.Right, bottom = r.Bottom;
 
+        if (_manager.GridActive)
+        {
+            // On the grid the dragged edge jumps from cell to cell, depending on how far it is pulled.
+            var g = GridSnap.At(r, S);
+            if (_resizeEdge.HasFlag(Edge.Left)) left = g.LeftKeeping(r.Left + dx, right, minW);
+            if (_resizeEdge.HasFlag(Edge.Right)) right = g.RightKeeping(r.Right + dx, left, minW);
+            if (_resizeEdge.HasFlag(Edge.Top)) top = g.TopKeeping(r.Top + dy, bottom, minH);
+            if (_resizeEdge.HasFlag(Edge.Bottom)) bottom = g.BottomKeeping(r.Bottom + dy, top, minH);
+            if (GetRect() is var now && now.Left == left && now.Top == top && now.Right == right && now.Bottom == bottom) return;
+            SetWindowPos(_hwnd, IntPtr.Zero, left, top, right - left, bottom - top, SWP_NOZORDER | SWP_NOACTIVATE);
+            return;
+        }
+
         var (xs, ys) = S.SnapToFences ? _manager.EdgeLines(this) : (new List<int>(), new List<int>());
         if (_resizeEdge.HasFlag(Edge.Left)) left = Math.Min(SnapTo(r.Left + dx, xs, th), r.Right - minW);
         if (_resizeEdge.HasFlag(Edge.Right)) right = Math.Max(SnapTo(r.Right + dx, xs, th), r.Left + minW);
@@ -741,6 +760,48 @@ public partial class FenceWindow : Window
         if (IsMouseCaptured) ReleaseMouseCapture();
         Cursor = null;
         _manager.SaveSoon();
+    }
+
+    // ------------------------------------------------------------------ arrangement grid
+
+    /// <summary>Where the haven is now, to undo "align all". Height is the unfolded one.</summary>
+    internal (RECT Rect, int Height)? Placement() =>
+        _hwnd == IntPtr.Zero || _parked ? null : (GetRect(), Config.Height);
+
+    internal void Restore((RECT Rect, int Height) p)
+    {
+        if (_hwnd == IntPtr.Zero) return;
+        Config.Height = p.Height;
+        var r = p.Rect;
+        SetWindowPos(_hwnd, IntPtr.Zero, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, SWP_NOZORDER | SWP_NOACTIVATE);
+        CaptureBounds();
+    }
+
+    /// <summary>Puts the haven onto whole grid cells. Locked, docked and parked havens stay where they are.</summary>
+    internal void AlignToGrid()
+    {
+        if (_hwnd == IntPtr.Zero || _parked || Config.Locked || !string.IsNullOrEmpty(Config.Dock)) return;
+        double s = Scale;
+        int minW = (int)(MinW * s), minH = (int)(MinH * s);
+        var r = GetRect();
+        if (_shownCollapsed)
+        {
+            // Folded: line up the unfolded size, keep the folded height on screen.
+            int shown = r.Bottom - r.Top;
+            var full = AnchorBottom
+                ? new RECT { Left = r.Left, Right = r.Right, Bottom = r.Bottom, Top = r.Bottom - Config.Height }
+                : new RECT { Left = r.Left, Right = r.Right, Top = r.Top, Bottom = r.Top + Config.Height };
+            var n = GridSnap.At(full, S).Rect(full, minW, minH);
+            Config.Height = n.Bottom - n.Top;
+            int top = AnchorBottom ? n.Bottom - shown : n.Top;
+            SetWindowPos(_hwnd, IntPtr.Zero, n.Left, top, n.Right - n.Left, shown, SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        else
+        {
+            var n = GridSnap.At(r, S).Rect(r, minW, minH);
+            SetWindowPos(_hwnd, IntPtr.Zero, n.Left, n.Top, n.Right - n.Left, n.Bottom - n.Top, SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        CaptureBounds();
     }
 
     // ------------------------------------------------------------------ title bar: move, attach, stack, tabs
@@ -818,7 +879,15 @@ public partial class FenceWindow : Window
         }
 
         var r = _moveRect;
-        if (S.SnapToFences)
+        if (_manager.GridActive)
+        {
+            // On the grid the haven hops from cell to cell; a folded haven that opens upwards keeps its bottom on a line.
+            var proposed = new RECT { Left = r.Left + dx, Top = r.Top + dy, Right = r.Right + dx, Bottom = r.Bottom + dy };
+            var g = GridSnap.At(proposed, S);
+            dx += g.Left(proposed.Left) - proposed.Left;
+            dy += _shownCollapsed && AnchorBottom ? g.Bottom(proposed.Bottom) - proposed.Bottom : g.Top(proposed.Top) - proposed.Top;
+        }
+        else if (S.SnapToFences)
         {
             var proposed = new RECT { Left = r.Left + dx, Top = r.Top + dy, Right = r.Right + dx, Bottom = r.Bottom + dy };
             var exclude = new HashSet<FenceWindow>(_group.Select(g => g.W)) { this };
@@ -864,12 +933,13 @@ public partial class FenceWindow : Window
             Undock();
             foreach (var (w, _) in group) w.Undock();
         }
-        else if (EdgeDocking) UpdateDock();
+        // On the grid, the first cell sits half a gap from the screen edge: that must not fold the haven away.
+        else if (EdgeDocking && !_manager.GridActive) UpdateDock();
         else Undock();
         if (group.Count == 0)
         {
             Config.Detached = false; // moved: it may connect again where it lands
-            if (S.SnapToFences && !_shownCollapsed && string.IsNullOrEmpty(Config.Dock))
+            if (S.SnapToFences && !_manager.GridActive && !_shownCollapsed && string.IsNullOrEmpty(Config.Dock))
             {
                 var r = _manager.MatchNeighbourSize(this, GetRect());
                 SetWindowPos(_hwnd, IntPtr.Zero, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -1482,6 +1552,7 @@ public partial class FenceWindow : Window
             new(CmdCollapse, L.T("Einklappen (Doppelklick auf Titel)"), Config.Collapsed),
             new(CmdEdgeDock, L.T("Am Bildschirmrand automatisch einklappen"), EdgeDocking, Enabled: S.DockAtScreenEdge),
             new(CmdLock, L.T("Position und Größe sperren"), Config.Locked),
+            new(CmdGridEditor, L.T("Anordnen mit Raster…")),
             MenuEntry.Separator,
             new(CmdLookPanel, L.T("Aussehen anpassen…")),
             new(0, L.T("Design"), Sub: styleSub),
@@ -1650,6 +1721,7 @@ public partial class FenceWindow : Window
         {
             case CmdCollapse: ToggleCollapsed(); break;
             case CmdLock: SetLocked(!Config.Locked); break;
+            case CmdGridEditor: _manager.OpenGridEditor(); break;
             case CmdEdgeDock:
                 Config.NoEdgeDock = !Config.NoEdgeDock;
                 if (Config.NoEdgeDock) Undock();

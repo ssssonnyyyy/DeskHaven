@@ -26,6 +26,7 @@ internal sealed class TrayIcon : IDisposable
         var search = new ToolStripMenuItem("", null, (_, _) => manager.OpenQuickSearch());
         var welcome = new ToolStripMenuItem("", null, (_, _) => manager.OpenWelcome());
         var lockAll = new ToolStripMenuItem("", null, (_, _) => manager.SetAllLocked(!manager.AllLocked));
+        var grid = new ToolStripMenuItem("", null, (_, _) => manager.OpenGridEditor());
         var removed = new ToolStripMenuItem("");
         removed.DropDownItems.Add("-"); // makes the submenu arrow show up
         var sort = new ToolStripMenuItem("", null, (_, _) => manager.OpenSortWizard());
@@ -44,7 +45,7 @@ internal sealed class TrayIcon : IDisposable
 
         menu.Items.AddRange(new ToolStripItem[]
         {
-            search, newFence, newForFolder, newMedia, newCalendar, widgets, lockAll, removed, new ToolStripSeparator(),
+            search, newFence, newForFolder, newMedia, newCalendar, widgets, grid, lockAll, removed, new ToolStripSeparator(),
             sort, undoSort, new ToolStripSeparator(),
             welcome, settings, openRoot, new ToolStripSeparator(), quit,
         });
@@ -62,6 +63,7 @@ internal sealed class TrayIcon : IDisposable
             newMedia.Text = L.T("Neuer Media-Player");
             newCalendar.Text = L.T("Neuer Kalender");
             lockAll.Text = L.T("Alle DeskHavens sperren");
+            grid.Text = L.T("Anordnen mit Raster…");
             removed.Text = L.T("Entfernte DeskHavens wiederherstellen");
             sort.Text = L.T("Desktop automatisch sortieren…");
             undoSort.Text = L.T("Letzte Sortierung rückgängig machen");
