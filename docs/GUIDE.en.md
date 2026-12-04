@@ -108,6 +108,18 @@ Menu → “More widgets”.
 - **Note**: just type, it is saved.
 - **System**: processor and memory load, free space on the system drive. Temperatures are not shown.
 
+## New: customizing and nesting
+
+- **Title, alignment, tabs** (right-click): title always, on hover or never; content left, centered or right; add, rename and remove your own tabs.
+- **Clock**: time zones such as UTC, CET, PT or ET, converter, clock face, weight, font, accent color, seconds, date, 12-hour mode.
+- **Countdown**: enter date, time and zone of a release and DeskHaven counts down.
+- **System**: pick each value (processor, memory, graphics card, temperatures, network, uptime, drives). CPU temperature needs HWiNFO with Gadget reporting; GPU temperature comes from the NVIDIA driver.
+- **Volume mixer** (horizontal or vertical faders, click a name to mute) and **Audio output** (click to switch the default device).
+- **Customize look**: scroll bar designs with their own color, player designs, bar designs.
+- **Game covers** outside Steam: Epic's picture (downloaded once from Epic), otherwise one painted from the program icon. Your own picture wins.
+- **Combo haven**: several widgets and folders in one window, side by side or stacked, with draggable dividers.
+- **Sub-havens**: folders open in place; Backspace or the button at the bottom left goes back.
+
 ## Uninstall
 
 In the Windows settings under “Apps”. Settings and your files in the `DeskHaven` folder are kept.

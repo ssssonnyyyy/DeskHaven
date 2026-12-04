@@ -108,6 +108,18 @@ Menü → „Weitere Widgets“.
 - **Notiz**: einfach hineinschreiben, wird gespeichert.
 - **System**: Auslastung von Prozessor und Arbeitsspeicher, freier Platz auf dem Systemlaufwerk. Temperaturen werden nicht angezeigt.
 
+## Neu: Anpassen und Verschachteln
+
+- **Titel, Ausrichtung, Tabs** (Rechtsklick): Titel immer, nur beim Drüberfahren oder gar nicht; Inhalt links, zentriert oder rechts; eigene Tabs anlegen, umbenennen, entfernen.
+- **Uhr**: Zeitzonen wie UTC, CET, PT oder ET, Umrechner, Ziffernblatt, Schriftstärke, Schriftart, Akzentfarbe, Sekunden, Datum, 12-Stunden-Anzeige.
+- **Countdown**: Datum, Uhrzeit und Zeitzone eines Releases eintragen, DeskHaven zählt herunter.
+- **System**: Werte einzeln wählbar (Prozessor, Arbeitsspeicher, Grafikkarte, Temperaturen, Netzwerk, Laufzeit, Laufwerke). Die CPU-Temperatur braucht HWiNFO mit aktivierter Gadget-Ausgabe; die GPU-Temperatur kommt direkt von NVIDIA-Treibern.
+- **Lautstärkemixer** (liegend oder hochkant, Klick auf den Namen schaltet stumm) und **Audioausgabe** (Klick wechselt das Standardgerät).
+- **Aussehen anpassen**: Scrollleisten-Design mit eigener Farbe, Player-Designs, Balken-Designs.
+- **Spiele-Cover** ohne Steam: Epic-Bild (wird einmalig von Epic geladen), sonst ein aus dem Programmsymbol erzeugtes Cover. Ein eigenes Bild hat Vorrang.
+- **Kombi-Haven**: mehrere Widgets und Ordner in einem Fenster, nebeneinander oder untereinander, Trennlinien verschiebbar.
+- **Unter-Havens**: Ordner im Haven öffnen sich an Ort und Stelle; die Rücktaste oder der Knopf unten links führt zurück.
+
 ## Deinstallieren
 
 Über die Windows-Einstellungen unter „Apps“. Einstellungen und deine Dateien im Ordner `DeskHaven` bleiben erhalten.
