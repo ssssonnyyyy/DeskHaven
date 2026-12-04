@@ -26,7 +26,7 @@ public partial class FenceWindow : Window
               CmdNewFence = 0x8005, CmdRemoveFence = 0x8006, CmdLock = 0x8007, CmdCollapse = 0x8008,
               CmdDetachTab = 0x8009, CmdSettings = 0x800A, CmdLabels = 0x800B, CmdCustomColor = 0x800C,
               CmdColorDefault = 0x800D, CmdStyleDefault = 0x800E, CmdOpacityDefault = 0x800F, CmdIconDefault = 0x8010,
-              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C, CmdPickCover = 0x801D, CmdClearCover = 0x801E, CmdLookPanel = 0x801F, CmdSeconds = 0x8020, CmdConverter = 0x8021, CmdZoneBase = 0x8600, CmdAddTab = 0x8030, CmdRemoveTab = 0x8031, CmdAlignLeft = 0x8032, CmdAlignCenter = 0x8033, CmdAlignRight = 0x8034, CmdTitleAlways = 0x8035, CmdTitleHover = 0x8036, CmdTitleNone = 0x8037, CmdNewCountdown = 0x8038, CmdGetHwInfo = 0x803C, CmdBlockBase = 0x8750, CmdBarBase = 0x87A0, CmdNewMixer = 0x803D, CmdNewDevices = 0x803E, CmdMixerLying = 0x803F, CmdMixerUpright = 0x8040, CmdEditCountdown = 0x8039, CmdNoDate = 0x803A, Cmd12h = 0x803B, CmdClockLayout = 0x8700, CmdClockWeight = 0x8710, CmdClockFont = 0x8720, CmdClockAccent = 0x8730,
+              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C, CmdPickCover = 0x801D, CmdClearCover = 0x801E, CmdLookPanel = 0x801F, CmdSeconds = 0x8020, CmdConverter = 0x8021, CmdZoneBase = 0x8600, CmdAddTab = 0x8030, CmdRemoveTab = 0x8031, CmdAlignLeft = 0x8032, CmdAlignCenter = 0x8033, CmdAlignRight = 0x8034, CmdTitleAlways = 0x8035, CmdTitleHover = 0x8036, CmdTitleNone = 0x8037, CmdNewCountdown = 0x8038, CmdGetHwInfo = 0x803C, CmdBlockBase = 0x8750, CmdBarBase = 0x87A0, CmdNewMixer = 0x803D, CmdNewDevices = 0x803E, CmdNewCombo = 0x8041, CmdOpenInside = 0x8042, CmdNewSubHaven = 0x8043, CmdRemoveSection = 0x8044, CmdStacked = 0x8045, CmdSideBySide = 0x8046, CmdSectionEdit = 0x8047, CmdSectionBase = 0x87C0, CmdMixerLying = 0x803F, CmdMixerUpright = 0x8040, CmdEditCountdown = 0x8039, CmdNoDate = 0x803A, Cmd12h = 0x803B, CmdClockLayout = 0x8700, CmdClockWeight = 0x8710, CmdClockFont = 0x8720, CmdClockAccent = 0x8730,
               CmdOpacityBase = 0x8100, CmdStyleBase = 0x8200, CmdColorBase = 0x8300, CmdIconBase = 0x8400,
               CmdSortBase = 0x8500;
 
@@ -86,6 +86,9 @@ public partial class FenceWindow : Window
     public bool IsLocked => Config.Locked;
 
     FenceTab Tab => Config.Tabs[Math.Clamp(Config.ActiveTab, 0, Config.Tabs.Count - 1)];
+    /// <summary>The sub-havens opened on top of the tab's folder.</summary>
+    readonly List<string> _inside = new();
+    string Folder => _inside.Count > 0 ? _inside[^1] : Tab.Folder;
     GlobalSettings S => _manager.Settings;
     string EffStyle => Config.Style ?? S.Style;
     Color EffColor => FenceLook.ParseColor(Config.Color ?? _manager.WallpaperHex ?? S.Color, Color.FromRgb(0x16, 0x16, 0x16));
@@ -120,6 +123,7 @@ public partial class FenceWindow : Window
             "Media" => new MediaView(config),
             "Mixer" => new MixerView(config),
             "Devices" => new DevicesView(),
+            "Combo" => new ComboView(config, manager),
             "Calendar" => new CalendarView(),
             "Inbox" => new InboxView(manager.HavenFolders),
             "Clock" => new ClockView(config),
@@ -145,7 +149,7 @@ public partial class FenceWindow : Window
     public void AllowClose() => _allowClose = true;
 
     /// <summary>A new system widget, and one from an older version, starts with the three classic values.</summary>
-    static FenceConfig WithDefaultBlocks(FenceConfig config)
+    internal static FenceConfig WithDefaultBlocks(FenceConfig config)
     {
         if (config.SystemBlocks.Count == 0)
             config.SystemBlocks.AddRange(new[] { "cpu", "ram", "drive:" + Path.GetPathRoot(Environment.SystemDirectory)!.TrimEnd('\\') });
@@ -383,6 +387,7 @@ public partial class FenceWindow : Window
                 "System" => (280, 190),
                 "Mixer" => (320, 260),
                 "Devices" => (280, 180),
+                "Combo" => (640, 280),
                 "Note" => (300, 220),
                 "Countdown" => (300, 170),
                 "Inbox" => (360, 380),
@@ -819,6 +824,7 @@ public partial class FenceWindow : Window
     {
         if (index < 0 || index >= Config.Tabs.Count) return;
         Config.ActiveTab = index;
+        _inside.Clear();
         Items.SelectedItems.Clear();
         OnTabsChanged();
         _manager.SaveSoon();
@@ -848,10 +854,10 @@ public partial class FenceWindow : Window
     {
         _watcher?.Dispose();
         _watcher = null;
-        if (Config.IsWidget || Config.Tabs.Count == 0 || !Directory.Exists(Tab.Folder)) return;
+        if (Config.IsWidget || Config.Tabs.Count == 0 || !Directory.Exists(Folder)) return;
         try
         {
-            _watcher = new FileSystemWatcher(Tab.Folder)
+            _watcher = new FileSystemWatcher(Folder)
             {
                 IncludeSubdirectories = false,
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Attributes |
@@ -886,7 +892,10 @@ public partial class FenceWindow : Window
         }
         if (Config.IsWidget || Config.Tabs.Count == 0) return;
 
-        var folder = Tab.Folder;
+        while (_inside.Count > 0 && !Directory.Exists(_inside[^1])) _inside.RemoveAt(_inside.Count - 1);
+        var folder = Folder;
+        BackButton.Visibility = _inside.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (_inside.Count > 0) BackText.Text = "‹  " + Path.GetFileName(folder);
         if (!Directory.Exists(folder))
         {
             _items.Clear();
@@ -942,6 +951,55 @@ public partial class FenceWindow : Window
 
         LoadIcons(entries);
         if (Config.CoverView) LoadCovers(entries);
+        if (Config.OpenInside) LoadTiles(entries);
+    }
+
+    /// <summary>A sub-haven is drawn as a tile with the first icons that are in it.</summary>
+    void LoadTiles(List<FenceItem> entries)
+    {
+        int px = (int)Math.Ceiling(EffIconSize * VisualTreeHelper.GetDpi(this).DpiScaleX);
+        foreach (var item in entries.Where(e => e.IsDirectory))
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+            {
+                try
+                {
+                    var inside = new DirectoryInfo(item.Path).EnumerateFileSystemInfos()
+                        .Where(f => (f.Attributes & (FileAttributes.Hidden | FileAttributes.System)) == 0).Take(4).ToList();
+                    var tile = new DrawingGroup();
+                    RenderOptions.SetBitmapScalingMode(tile, BitmapScalingMode.Fant);
+                    using (var dc = tile.Open())
+                    {
+                        var back = new SolidColorBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF));
+                        double radius = _look.ItemCorner.TopLeft * 2;
+                        dc.DrawRoundedRectangle(back, new Pen(back, 1), new Rect(0, 0, 100, 100), radius, radius);
+                        for (int i = 0; i < inside.Count; i++)
+                            if (ShellIcons.Get(inside[i].FullName, px / 2 + 8) is { } icon)
+                                dc.DrawImage(icon, new Rect(9 + i % 2 * 44, 9 + i / 2 * 44, 38, 38));
+                    }
+                    item.Icon = new DrawingImage(tile);
+                }
+                catch (Exception ex) { Log.Error(ex); }
+            });
+    }
+
+    void GoInside(string folder)
+    {
+        _inside.Add(folder);
+        ShowFolder();
+    }
+
+    void BackButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_inside.Count > 0) _inside.RemoveAt(_inside.Count - 1);
+        ShowFolder();
+    }
+
+    void ShowFolder()
+    {
+        Items.SelectedItems.Clear();
+        SetupWatcher();
+        _items.Clear();
+        Refresh();
     }
 
     void LoadCovers(List<FenceItem> entries)
@@ -991,6 +1049,11 @@ public partial class FenceWindow : Window
 
     void Open(FenceItem it)
     {
+        if (it.IsDirectory && Config.OpenInside)
+        {
+            GoInside(it.Path);
+            return;
+        }
         LaunchLog.Open(it.Path);
         if (Tab.SortBy == "Gespielt") RefreshSoon();
     }
@@ -1117,7 +1180,11 @@ public partial class FenceWindow : Window
         _menuOpen = true;
         try
         {
-            if (ItemFromSource(e.OriginalSource) != null && Items.SelectedItems.Count > 0) ShowItemMenu(pt);
+            var combo = WidgetHost.Content as ComboView;
+            _section = combo?.SectionAt(e.OriginalSource as DependencyObject);
+            if (_section?.View is FolderPanel panel && FolderPanel.ItemAt(e.OriginalSource) is { } file)
+                ShellContextMenu.ShowForItems(_hwnd, panel.Selection(file), pt, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+            else if (ItemFromSource(e.OriginalSource) != null && Items.SelectedItems.Count > 0) ShowItemMenu(pt);
             else ShowFenceMenu(pt);
         }
         finally
@@ -1145,6 +1212,10 @@ public partial class FenceWindow : Window
                 if (sel.Count == 1) BeginRename(sel[0]);
                 e.Handled = true;
                 break;
+            case Key.Back:
+                if (_inside.Count > 0) BackButton_Click(this, e);
+                e.Handled = true;
+                break;
             case Key.F5:
                 Refresh();
                 e.Handled = true;
@@ -1153,6 +1224,38 @@ public partial class FenceWindow : Window
     }
 
     // ------------------------------------------------------------------ context menus
+
+    (FenceConfig Config, FrameworkElement View)? _section;
+
+    void AddSection(string kind)
+    {
+        if (WidgetHost.Content is not ComboView combo) return;
+        var section = new FenceConfig { Widget = kind };
+        if (kind == "")
+        {
+            var dlg = new OpenFolderDialog { Title = L.T("Ordner für den Bereich wählen") };
+            if (Directory.Exists(FenceManager.Root)) dlg.InitialDirectory = FenceManager.Root;
+            if (dlg.ShowDialog() != true) return;
+            section.Tabs.Add(new FenceTab { Title = Path.GetFileName(dlg.FolderName), Folder = dlg.FolderName });
+        }
+        combo.Add(section);
+    }
+
+    void NewSubHaven()
+    {
+        if (!Directory.Exists(Folder)) return;
+        try
+        {
+            var name = L.T("Unter-Haven");
+            var path = Path.Combine(Folder, name);
+            for (int i = 2; Directory.Exists(path) || File.Exists(path); i++) path = Path.Combine(Folder, $"{name} {i}");
+            Directory.CreateDirectory(path);
+            Config.OpenInside = true;
+            _manager.SaveSoon();
+            Refresh();
+        }
+        catch (Exception ex) { Log.Error(ex); }
+    }
 
     void ShowItemMenu(POINT pt)
     {
@@ -1309,9 +1412,28 @@ public partial class FenceWindow : Window
                 new(CmdMixerUpright, L.T("Regler hochkant"), Config.MixerUpright),
                 MenuEntry.Separator,
             });
+        if (Config.Widget == "Combo")
+        {
+            var kinds = ComboView.Kinds.Select((k, i) => new MenuEntry(CmdSectionBase + i, L.T(k.Name))).ToList();
+            var own = new List<MenuEntry>
+            {
+                new(0, L.T("Bereich hinzufügen"), Sub: kinds),
+                new(CmdRemoveSection, L.T("Diesen Bereich entfernen"), Enabled: _section != null && !Config.Locked),
+                new(CmdSideBySide, L.T("Bereiche nebeneinander"), !Config.SectionsStacked),
+                new(CmdStacked, L.T("Bereiche untereinander"), Config.SectionsStacked),
+            };
+            if (_section?.View is CountdownView) own.Add(new(CmdSectionEdit, L.T("Release ändern…")));
+            own.Add(MenuEntry.Separator);
+            custom.InsertRange(0, own);
+        }
         if (Config.Widget == "Countdown")
             custom.InsertRange(0, new MenuEntry[] { new(CmdEditCountdown, L.T("Release ändern…")), MenuEntry.Separator });
-        if (!Config.IsWidget) custom.Add(new(CmdAddTab, L.T("Neuer Tab")));
+        if (!Config.IsWidget)
+        {
+            custom.Add(new(CmdNewSubHaven, L.T("Neues Unter-Haven")));
+            custom.Add(new(CmdOpenInside, L.T("Ordner im Haven öffnen"), Config.OpenInside));
+            custom.Add(new(CmdAddTab, L.T("Neuer Tab")));
+        }
         if (Config.Tabs.Count > 1)
         {
             custom.Add(new(CmdDetachTab, L.T("Tab als eigenes DeskHaven lösen")));
@@ -1336,6 +1458,7 @@ public partial class FenceWindow : Window
                 new(CmdNewSystem, L.T("System")),
                 new(CmdNewMixer, L.T("Lautstärkemixer")),
                 new(CmdNewDevices, L.T("Audioausgabe")),
+                new(CmdNewCombo, L.T("Kombi-Haven (mehrere Bereiche)")),
             }),
             new MenuEntry(CmdSettings, L.T("Einstellungen…")),
             new MenuEntry(CmdRemoveFence, removeBlocked ? L.T("DeskHaven entfernen (gesperrt)") : Config.IsWidget ? L.T("Widget entfernen…") : L.T("DeskHaven entfernen…"), Enabled: !removeBlocked),
@@ -1349,7 +1472,7 @@ public partial class FenceWindow : Window
                 custom.InsertRange(0, new[] { new MenuEntry(CmdCalendarSetup, L.T("Kalender einrichten…")), new MenuEntry(CmdRefresh, L.T("Aktualisieren")), MenuEntry.Separator });
         }
 
-        var folder = Directory.Exists(Tab.Folder) ? Tab.Folder : null;
+        var folder = !Config.IsWidget && Directory.Exists(Folder) ? Folder : null;
         var res = ShellContextMenu.ShowForFolderBackground(_hwnd, folder, pt, custom,
             Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
         if (res.CustomId is not int id)
@@ -1454,6 +1577,28 @@ public partial class FenceWindow : Window
                 (WidgetHost.Content as MixerView)?.Rebuild();
                 _manager.SaveSoon();
                 break;
+            case CmdNewCombo: _manager.CreateWidget("Combo"); break;
+            case int v when v >= CmdSectionBase && v < CmdSectionBase + ComboView.Kinds.Length:
+                AddSection(ComboView.Kinds[v - CmdSectionBase].Id);
+                break;
+            case CmdRemoveSection:
+                if (_section is { } gone) (WidgetHost.Content as ComboView)?.Remove(gone.Config);
+                break;
+            case CmdSideBySide:
+            case CmdStacked:
+                Config.SectionsStacked = id == CmdStacked;
+                (WidgetHost.Content as ComboView)?.Build();
+                _manager.SaveSoon();
+                break;
+            case CmdSectionEdit: (_section?.View as CountdownView)?.Edit(); break;
+            case CmdNewSubHaven: NewSubHaven(); break;
+            case CmdOpenInside:
+                Config.OpenInside = !Config.OpenInside;
+                _inside.Clear();
+                _iconCache.Clear();
+                ShowFolder();
+                _manager.SaveSoon();
+                break;
             case CmdTitleAlways: Config.TitleMode = ""; LookChanged(); break;
             case CmdTitleHover: Config.TitleMode = "Hover"; LookChanged(); break;
             case CmdTitleNone: Config.TitleMode = "Hidden"; LookChanged(); break;
@@ -1476,6 +1621,7 @@ public partial class FenceWindow : Window
 
     internal void LookChanged()
     {
+        (WidgetHost.Content as ComboView)?.Build();
         (WidgetHost.Content as MediaView)?.Restyle();
         (WidgetHost.Content as SystemView)?.Build();
         ApplyAppearance();
@@ -1643,7 +1789,7 @@ public partial class FenceWindow : Window
     DragDropEffects ComputeDrop(DragEventArgs e, out string[] src, out string target)
     {
         src = Array.Empty<string>();
-        target = Config.Tabs.Count > 0 ? Tab.Folder : "";
+        target = !Config.IsWidget && Config.Tabs.Count > 0 ? Folder : "";
         if (!Directory.Exists(target) || !e.Data.GetDataPresent(DataFormats.FileDrop)) return DragDropEffects.None;
         src = e.Data.GetData(DataFormats.FileDrop) as string[] ?? Array.Empty<string>();
         if (src.Length == 0) return DragDropEffects.None;

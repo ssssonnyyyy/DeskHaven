@@ -59,6 +59,13 @@ public sealed class FenceConfig
     public List<string> SystemBlocks { get; set; } = new();
     public string BarStyle { get; set; } = "";
     public bool MixerUpright { get; set; }
+    /// <summary>"Combo" widget: several parts in one window, side by side or one below the other.</summary>
+    public List<FenceConfig> Sections { get; set; } = new();
+    public bool SectionsStacked { get; set; }
+    /// <summary>Share of the room as a section of a combo.</summary>
+    public double Weight { get; set; } = 1;
+    /// <summary>Folders inside the haven are sub-havens: they open in place.</summary>
+    public bool OpenInside { get; set; }
     /// <summary>Own design of the scroll bar ("" = like the design) and its color (null = like the design).</summary>
     public string ScrollStyle { get; set; } = "";
     public string? ScrollColor { get; set; }

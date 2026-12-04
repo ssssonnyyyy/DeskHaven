@@ -287,6 +287,16 @@
             </StackPanel>
         </DataTemplate>
 
+        <ControlTemplate x:Key="FolderPanelTemplate" TargetType="ListBox">
+            <ScrollViewer Template="{StaticResource HavenScrollViewer}" Padding="4" Focusable="False" CanContentScroll="False"
+                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <ItemsPresenter />
+            </ScrollViewer>
+        </ControlTemplate>
+        <ItemsPanelTemplate x:Key="FolderPanelItems">
+            <fences:AlignWrapPanel Align="{DynamicResource ItemsAlign}" />
+        </ItemsPanelTemplate>
+
         <!-- game view: Steam cover, or the large icon where there is none -->
         <DataTemplate x:Key="CoverTemplate">
             <StackPanel Width="{DynamicResource ItemWidth}" ToolTip="{Binding DisplayName}">
@@ -371,6 +381,12 @@
             </ListBox>
 
             <ContentControl x:Name="WidgetHost" Grid.Row="1" Focusable="False" Visibility="Collapsed" />
+
+            <!-- inside a sub-haven: back to the folder above -->
+            <Button x:Name="BackButton" Grid.Row="1" Style="{StaticResource HavenTextButton}" Visibility="Collapsed"
+                    HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" Padding="10,3" Click="BackButton_Click">
+                <TextBlock x:Name="BackText" Foreground="{DynamicResource PlayForeground}" MaxWidth="180" TextTrimming="CharacterEllipsis" />
+            </Button>
 
             <TextBlock x:Name="EmptyHint" Grid.Row="1" Foreground="{DynamicResource TextBrush}" Opacity="0.55"
                        Margin="12" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
