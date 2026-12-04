@@ -121,6 +121,7 @@ Menü → „Weitere Widgets“.
 - **FPS** (System-Widget): Rechtsklick → „FPS einrichten“. DeskHaven lädt nach deiner Zustimmung PresentMon von Intel und trägt dein Konto einmalig (mit Adminrechten) in die Gruppe „Leistungsprotokollbenutzer“ ein; danach ab- und wieder anmelden. Nichts wird in Spiele eingeschleust.
 - **Cover anderer Launcher**: Rechtsklick → „Fehlende Cover online suchen (Steam)“. Standardmäßig aus; dabei wird nur der Spielname an Steam geschickt.
 - **Bereiche im Kombi-Haven**: Rechtsklick auf einen Bereich zeigt dessen eigene Einstellungen.
+- **Player-Baukasten**: Cover-Form, Anordnung, Textausrichtung, Tasten, Fortschrittsbalken, Interpret und Quelle einzeln wählbar; die Vorlagen Klassisch, Schlank, Poster, Schallplatte und Segmente setzen alles auf einmal.
 - **Unter-Havens**: Ordner im Haven öffnen sich an Ort und Stelle; die Rücktaste oder der Knopf unten links führt zurück.
 
 ## Deinstallieren

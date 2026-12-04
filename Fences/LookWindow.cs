@@ -17,7 +17,7 @@ internal sealed class LookWindow : Window
     readonly FenceManager _manager;
     readonly StackPanel _panel = new() { Margin = new Thickness(16, 6, 16, 14) };
     readonly (string? Style, string? Color, int? Opacity, int? Icon, bool? Labels, bool? Bottom) _before;
-    readonly (string Scroll, string? ScrollColor, string Player, string Bar) _beforeParts;
+    readonly (string Scroll, string? ScrollColor, (string, string, string, string, string, string) Player, string Bar) _beforeParts;
 
     public static void Open(FenceWindow fence, FenceManager manager)
     {
@@ -34,7 +34,7 @@ internal sealed class LookWindow : Window
         _manager = manager;
         var c = fence.Config;
         _before = (c.Style, c.Color, c.Opacity, c.IconSize, c.ShowLabels, c.TitleBottom);
-        _beforeParts = (c.ScrollStyle, c.ScrollColor, c.PlayerLayout, c.BarStyle);
+        _beforeParts = (c.ScrollStyle, c.ScrollColor, (c.PlayerCover, c.PlayerArrange, c.PlayerText, c.PlayerButtons, c.PlayerArtist, c.PlayerSource), c.BarStyle);
         Title = L.T("Aussehen anpassen");
         Width = 340;
         SizeToContent = SizeToContent.Height;
@@ -135,13 +135,24 @@ internal sealed class LookWindow : Window
         }
         if (c.Widget == "Media")
         {
-            Head("Player-Design");
-            Options(MediaView.Layouts, c.PlayerLayout, v => c.PlayerLayout = v);
+            Head("Player-Vorlage");
+            var presets = new WrapPanel();
+            for (int i = 0; i < PlayerDesign.Presets.Length; i++)
+            {
+                int preset = i;
+                presets.Children.Add(Choice(L.T(PlayerDesign.Presets[i].Name), PlayerDesign.Is(c, i), () => { PlayerDesign.Apply(c, preset); Changed(); }));
+            }
+            _panel.Children.Add(presets);
+            foreach (var part in PlayerDesign.Parts)
+            {
+                Head(part.Name);
+                Options(part.Options, part.Get(c), v => part.Set(c, v));
+            }
         }
-        if (c.Widget is "Media" or "System" or "Mixer")
+        if (c.Widget is "System" or "Mixer")
         {
             Head("Balken-Design");
-            Options(c.Widget == "System" ? SystemView.Bars : c.Widget == "Media" ? SystemView.Bars.Where(b => b.Id != "Ring").ToArray()
+            Options(c.Widget == "System" ? SystemView.Bars
                 : SystemView.Bars.Where(b => b.Id is "" or "Thick" or "Line").ToArray(), c.BarStyle, v => c.BarStyle = v);
         }
 
@@ -150,13 +161,13 @@ internal sealed class LookWindow : Window
         buttons.Children.Add(Choice(L.T("Rückgängig"), false, () =>
         {
             (c.Style, c.Color, c.Opacity, c.IconSize, c.ShowLabels, c.TitleBottom) = _before;
-            (c.ScrollStyle, c.ScrollColor, c.PlayerLayout, c.BarStyle) = _beforeParts;
+            (c.ScrollStyle, c.ScrollColor, (c.PlayerCover, c.PlayerArrange, c.PlayerText, c.PlayerButtons, c.PlayerArtist, c.PlayerSource), c.BarStyle) = _beforeParts;
             Changed();
         }));
         buttons.Children.Add(Choice(L.T("Standard"), false, () =>
         {
             (c.Style, c.Color, c.Opacity, c.IconSize, c.ShowLabels, c.TitleBottom) = (null, null, null, null, null, null);
-            (c.ScrollStyle, c.ScrollColor, c.PlayerLayout, c.BarStyle) = ("", null, "", "");
+            (c.ScrollStyle, c.ScrollColor, (c.PlayerCover, c.PlayerArrange, c.PlayerText, c.PlayerButtons, c.PlayerArtist, c.PlayerSource), c.BarStyle) = ("", null, ("", "", "", "", "", ""), "");
             Changed();
         }));
         _panel.Children.Add(buttons);

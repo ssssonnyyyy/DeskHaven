@@ -26,7 +26,7 @@ public partial class FenceWindow : Window
               CmdNewFence = 0x8005, CmdRemoveFence = 0x8006, CmdLock = 0x8007, CmdCollapse = 0x8008,
               CmdDetachTab = 0x8009, CmdSettings = 0x800A, CmdLabels = 0x800B, CmdCustomColor = 0x800C,
               CmdColorDefault = 0x800D, CmdStyleDefault = 0x800E, CmdOpacityDefault = 0x800F, CmdIconDefault = 0x8010,
-              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C, CmdPickCover = 0x801D, CmdClearCover = 0x801E, CmdLookPanel = 0x801F, CmdSeconds = 0x8020, CmdConverter = 0x8021, CmdZoneBase = 0x8600, CmdAddTab = 0x8030, CmdRemoveTab = 0x8031, CmdAlignLeft = 0x8032, CmdAlignCenter = 0x8033, CmdAlignRight = 0x8034, CmdTitleAlways = 0x8035, CmdTitleHover = 0x8036, CmdTitleNone = 0x8037, CmdNewCountdown = 0x8038, CmdGetHwInfo = 0x803C, CmdBlockBase = 0x8750, CmdBarBase = 0x87A0, CmdNewMixer = 0x803D, CmdNewDevices = 0x803E, CmdNewCombo = 0x8041, CmdOpenInside = 0x8042, CmdNewSubHaven = 0x8043, CmdRemoveSection = 0x8044, CmdStacked = 0x8045, CmdSideBySide = 0x8046, CmdSectionFolder = 0x8047, CmdFpsSetup = 0x8048, CmdOnlineCovers = 0x8049, CmdPlayerBase = 0x87E0, CmdSectionBase = 0x87C0, CmdMixerLying = 0x803F, CmdMixerUpright = 0x8040, CmdEditCountdown = 0x8039, CmdNoDate = 0x803A, Cmd12h = 0x803B, CmdClockLayout = 0x8700, CmdClockWeight = 0x8710, CmdClockFont = 0x8720, CmdClockAccent = 0x8730,
+              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C, CmdPickCover = 0x801D, CmdClearCover = 0x801E, CmdLookPanel = 0x801F, CmdSeconds = 0x8020, CmdConverter = 0x8021, CmdZoneBase = 0x8600, CmdAddTab = 0x8030, CmdRemoveTab = 0x8031, CmdAlignLeft = 0x8032, CmdAlignCenter = 0x8033, CmdAlignRight = 0x8034, CmdTitleAlways = 0x8035, CmdTitleHover = 0x8036, CmdTitleNone = 0x8037, CmdNewCountdown = 0x8038, CmdGetHwInfo = 0x803C, CmdBlockBase = 0x8750, CmdBarBase = 0x87A0, CmdNewMixer = 0x803D, CmdNewDevices = 0x803E, CmdNewCombo = 0x8041, CmdOpenInside = 0x8042, CmdNewSubHaven = 0x8043, CmdRemoveSection = 0x8044, CmdStacked = 0x8045, CmdSideBySide = 0x8046, CmdSectionFolder = 0x8047, CmdFpsSetup = 0x8048, CmdOnlineCovers = 0x8049, CmdPlayerBase = 0x8800, CmdSectionBase = 0x87C0, CmdMixerLying = 0x803F, CmdMixerUpright = 0x8040, CmdEditCountdown = 0x8039, CmdNoDate = 0x803A, Cmd12h = 0x803B, CmdClockLayout = 0x8700, CmdClockWeight = 0x8710, CmdClockFont = 0x8720, CmdClockAccent = 0x8730,
               CmdOpacityBase = 0x8100, CmdStyleBase = 0x8200, CmdColorBase = 0x8300, CmdIconBase = 0x8400,
               CmdSortBase = 0x8500;
 
@@ -1442,13 +1442,21 @@ public partial class FenceWindow : Window
             });
         if (target.Widget == "Countdown")
             custom.InsertRange(0, new MenuEntry[] { new(CmdEditCountdown, L.T("Release ändern…")), MenuEntry.Separator });
+        List<Action<FenceConfig>> playerActions = new();
         if (target.Widget == "Media")
-            custom.InsertRange(0, new MenuEntry[]
+        {
+            int Add(Action<FenceConfig> action) { playerActions.Add(action); return CmdPlayerBase + playerActions.Count - 1; }
+            var player = new List<MenuEntry>
             {
-                new(0, L.T("Player-Design"), Sub: Choices(MediaView.Layouts, CmdPlayerBase, target.PlayerLayout)),
-                new(0, L.T("Balken-Design"), Sub: Choices(MediaView.BarChoices, CmdBarBase, target.BarStyle)),
-                MenuEntry.Separator,
-            });
+                new(0, L.T("Player-Vorlage"), Sub: PlayerDesign.Presets.Select((p, i) =>
+                    new MenuEntry(Add(cfg => PlayerDesign.Apply(cfg, i)), L.T(p.Name), PlayerDesign.Is(target, i))).ToList()),
+            };
+            foreach (var part in PlayerDesign.Parts)
+                player.Add(new(0, L.T(part.Name), Sub: part.Options.Select(o =>
+                    new MenuEntry(Add(cfg => part.Set(cfg, o.Id)), L.T(o.Name), part.Get(target) == o.Id)).ToList()));
+            player.Add(MenuEntry.Separator);
+            custom.InsertRange(0, player);
+        }
         if (!Config.IsWidget)
         {
             custom.Add(new(CmdNewSubHaven, L.T("Neues Unter-Haven")));
@@ -1582,8 +1590,8 @@ public partial class FenceWindow : Window
                 (TargetView as SystemView)?.Build();
                 _manager.SaveSoon();
                 break;
-            case int v when v >= CmdBarBase && v < CmdBarBase + (TargetConfig.Widget == "Media" ? MediaView.BarChoices : SystemView.Bars).Length:
-                TargetConfig.BarStyle = (TargetConfig.Widget == "Media" ? MediaView.BarChoices : SystemView.Bars)[v - CmdBarBase].Id;
+            case int v when v >= CmdBarBase && v < CmdBarBase + SystemView.Bars.Length:
+                TargetConfig.BarStyle = SystemView.Bars[v - CmdBarBase].Id;
                 SectionChanged();
                 break;
             case CmdGetHwInfo:
@@ -1614,8 +1622,8 @@ public partial class FenceWindow : Window
                 if (_section is { } folderSection) (WidgetHost.Content as ComboView)?.ChangeFolder(folderSection.Config);
                 break;
             case CmdFpsSetup: _ = Fps.SetupAsync(); break;
-            case int v when v >= CmdPlayerBase && v < CmdPlayerBase + MediaView.Layouts.Length:
-                TargetConfig.PlayerLayout = MediaView.Layouts[v - CmdPlayerBase].Id;
+            case int v when v >= CmdPlayerBase && v < CmdPlayerBase + playerActions.Count:
+                playerActions[v - CmdPlayerBase](TargetConfig);
                 SectionChanged();
                 break;
             case CmdNewSubHaven: NewSubHaven(); break;

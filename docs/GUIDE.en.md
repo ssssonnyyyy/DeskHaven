@@ -121,6 +121,7 @@ Menu → “More widgets”.
 - **FPS** (system widget): right-click → “Set up FPS”. After you agree, DeskHaven downloads Intel's PresentMon and adds your account to the group “Performance Log Users” once (admin rights); then sign out and back in. Nothing is injected into games.
 - **Covers for other launchers**: right-click → “Search missing covers online (Steam)”. Off by default; only the game name is sent to Steam.
 - **Sections of a combo haven**: right-click a section for its own settings.
+- **Player building blocks**: choose cover shape, arrangement, text alignment, buttons, progress bar, artist and source one by one; the presets Classic, Slim, Poster, Record and Segments set them all at once.
 - **Sub-havens**: folders open in place; Backspace or the button at the bottom left goes back.
 
 ## Uninstall

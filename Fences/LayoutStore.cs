@@ -73,6 +73,13 @@ public sealed class FenceConfig
     public string? ScrollColor { get; set; }
     /// <summary>"" = classic player, "Poster", "Record", "Slim".</summary>
     public string PlayerLayout { get; set; } = "";
+    /// <summary>The player's building blocks, see PlayerDesign.</summary>
+    public string PlayerCover { get; set; } = "";
+    public string PlayerArrange { get; set; } = "";
+    public string PlayerText { get; set; } = "";
+    public string PlayerButtons { get; set; } = "";
+    public string PlayerArtist { get; set; } = "";
+    public string PlayerSource { get; set; } = "";
     /// <summary>Clock face: "" classic, "Stacked", "Analog"; weight, font family and accent color.</summary>
     public string ClockLayout { get; set; } = "";
     public string ClockWeight { get; set; } = "";

@@ -49,11 +49,6 @@ internal sealed class MediaView : Grid, IDisposable
     bool _playing, _disposed;
     int _loadVersion;
 
-    public static readonly (string Id, string Name)[] Layouts =
-        { ("", "Klassisch"), ("Poster", "Poster"), ("Record", "Schallplatte"), ("Slim", "Schlank") };
-
-    public static (string Id, string Name)[] BarChoices => SystemView.Bars.Where(b => b.Id != "Ring").ToArray();
-
     readonly FenceConfig _config;
     readonly Border _shade = new() { Visibility = Visibility.Collapsed };
     readonly Ellipse _hole = new() { Width = 14, Height = 14, Visibility = Visibility.Collapsed };
@@ -69,8 +64,30 @@ internal sealed class MediaView : Grid, IDisposable
             ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, 8, 10),
         };
         _rail.OpacityMask = _fill.OpacityMask = segments ? cut : null;
+        StyleButtons();
         SetCover(_art);
         LayoutParts();
+        UpdateProgress();
+    }
+
+    /// <summary>The button shape overrides what the haven's design says, for this player only.</summary>
+    void StyleButtons()
+    {
+        foreach (var key in new[] { "ControlCorner", "ButtonBackground", "PlayBackground", "PlayForeground", "ControlBorderThickness" })
+            Resources.Remove(key);
+        switch (_config.PlayerButtons)
+        {
+            case "Circle": Resources["ControlCorner"] = new CornerRadius(99); break;
+            case "Soft": Resources["ControlCorner"] = new CornerRadius(9); break;
+            case "Square": Resources["ControlCorner"] = new CornerRadius(0); break;
+            case "Plain":
+                Resources["ButtonBackground"] = Resources["PlayBackground"] = Brushes.Transparent;
+                Resources["ControlBorderThickness"] = new Thickness(0);
+                break;
+        }
+        bool plain = _config.PlayerButtons == "Plain", onCover = _config.PlayerCover == "Background";
+        if (plain && onCover) _playIcon.Fill = Brushes.White;
+        else _playIcon.SetResourceReference(Shape.FillProperty, plain ? "TextBrush" : "PlayForeground");
     }
 
     public MediaView(FenceConfig config)
@@ -135,6 +152,7 @@ internal sealed class MediaView : Grid, IDisposable
         SizeChanged += (_, _) => LayoutParts();
         IsVisibleChanged += (_, _) => UpdateTimer();
 
+        PlayerDesign.Migrate(config);
         Restyle();
         ShowNothing();
         Connect();
@@ -142,83 +160,93 @@ internal sealed class MediaView : Grid, IDisposable
 
     // ---------------------------------------------------------------- layout
 
-    /// <summary>Wide widget: cover on the left. Tall widget: cover on top.</summary>
+    /// <summary>
+    /// Left to itself, a wide widget has the cover at the side and a tall one on top; the parts chosen
+    /// for this player override that.
+    /// </summary>
     void LayoutParts()
     {
         double w = ActualWidth, h = ActualHeight;
         if (w <= 0 || h <= 0) return;
-        bool wide = h < 190 || w > h * 1.35;
+        string shape = _config.PlayerCover, arrange = _config.PlayerArrange;
+        bool background = shape == "Background";
+        bool wide = arrange switch { "Side" or "Right" => true, "Top" => false, _ => h < 190 || w > h * 1.35 };
         double size = wide ? Math.Min(h, w * 0.4) : Math.Min(w, h - 132);
-        bool showCover = size >= 44 && (!wide || w >= 220);
+        bool showCover = shape != "None" && size >= 44 && (!wide || w >= 220);
 
+        // back to the neutral state, then apply the parts
         RowDefinitions.Clear();
         ColumnDefinitions.Clear();
-        // back to the neutral state, then shape the chosen design
+        SetColumn(_cover, 0); SetRow(_cover, 0);
         SetColumn(_info, 0); SetRow(_info, 0);
         _shade.Visibility = _hole.Visibility = Visibility.Collapsed;
-        _shade.Background = null;
+        _cover.Width = _cover.Height = double.NaN;
         _cover.HorizontalAlignment = HorizontalAlignment.Stretch;
         _cover.VerticalAlignment = VerticalAlignment.Stretch;
         _cover.SetResourceReference(Border.CornerRadiusProperty, "CoverCorner");
-        _cover.Width = _cover.Height = double.NaN;
         _info.VerticalAlignment = VerticalAlignment.Center;
-        bool poster = _config.PlayerLayout == "Poster";
-        foreach (var text in new[] { _title, _artist, _source })
-            if (poster) text.Foreground = Brushes.White; else text.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-        foreach (var path in new[] { _prevIcon, _nextIcon })
-            if (poster) path.Fill = Brushes.White; else path.SetResourceReference(Shape.FillProperty, "TextBrush");
 
-        if (poster)
+        foreach (var text in new[] { _title, _artist, _source })
+            if (background) text.Foreground = Brushes.White; else text.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+        foreach (var path in new[] { _prevIcon, _nextIcon })
+            if (background) path.Fill = Brushes.White; else path.SetResourceReference(Shape.FillProperty, "TextBrush");
+
+        var align = _config.PlayerText switch
+        {
+            "Left" => TextAlignment.Left,
+            "Center" => TextAlignment.Center,
+            "Right" => TextAlignment.Right,
+            _ => !background && showCover && wide ? (arrange == "Right" ? TextAlignment.Right : TextAlignment.Left) : TextAlignment.Center,
+        };
+        _title.TextAlignment = _artist.TextAlignment = _source.TextAlignment = align;
+        _artist.Visibility = _config.PlayerArtist != "Off" && h >= 105 ? Visibility.Visible : Visibility.Collapsed;
+        _source.Visibility = _config.PlayerSource != "Off" && h >= (background ? 190 : wide ? 112 : 0) ? Visibility.Visible : Visibility.Collapsed;
+
+        if (background)
         {
             // the cover fills the whole widget, text and buttons lie on a dark fade at the bottom
-            _cover.Visibility = Visibility.Visible;
-            _shade.Visibility = Visibility.Visible;
+            _cover.Visibility = _shade.Visibility = Visibility.Visible;
             _shade.SetResourceReference(Border.CornerRadiusProperty, "CoverCorner");
             _shade.Background = new LinearGradientBrush(Color.FromArgb(0x30, 0, 0, 0), Color.FromArgb(0xE0, 0, 0, 0), 90);
             _info.VerticalAlignment = VerticalAlignment.Bottom;
             _info.Margin = new Thickness(10, 0, 10, 8);
-            _title.TextAlignment = _artist.TextAlignment = _source.TextAlignment = TextAlignment.Center;
-            _source.Visibility = h >= 190 ? Visibility.Visible : Visibility.Collapsed;
-            _artist.Visibility = h >= 120 ? Visibility.Visible : Visibility.Collapsed;
-            return;
-        }
-        _artist.Visibility = Visibility.Visible;
-        if (_config.PlayerLayout == "Slim")
-        {
-            _cover.Visibility = Visibility.Collapsed;
-            _info.Margin = new Thickness(0);
-            _title.TextAlignment = _artist.TextAlignment = _source.TextAlignment = TextAlignment.Center;
-            _artist.Visibility = h >= 110 ? Visibility.Visible : Visibility.Collapsed;
-            _source.Visibility = Visibility.Collapsed;
             return;
         }
 
+        _cover.Visibility = showCover ? Visibility.Visible : Visibility.Collapsed;
+        if (!showCover)
+        {
+            _info.Margin = new Thickness(0);
+            return;
+        }
+
+        bool right = wide && arrange == "Right";
         if (wide)
         {
-            ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            ColumnDefinitions.Add(new ColumnDefinition());
+            ColumnDefinitions.Add(new ColumnDefinition { Width = right ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+            ColumnDefinitions.Add(new ColumnDefinition { Width = right ? GridLength.Auto : new GridLength(1, GridUnitType.Star) });
+            SetColumn(_cover, right ? 1 : 0);
+            SetColumn(_info, right ? 0 : 1);
+            _info.Margin = right ? new Thickness(0, 0, 12, 0) : new Thickness(12, 0, 0, 0);
         }
         else
         {
             RowDefinitions.Add(new RowDefinition());
             RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            SetRow(_info, 1);
+            _info.Margin = new Thickness(0, 8, 0, 0);
         }
-        SetColumn(_info, wide ? 1 : 0);
-        SetRow(_info, wide ? 0 : 1);
-        _info.Margin = wide ? new Thickness(showCover ? 12 : 0, 0, 0, 0) : new Thickness(0, 8, 0, 0);
-        _cover.Visibility = showCover ? Visibility.Visible : Visibility.Collapsed;
-        _cover.Width = _cover.Height = Math.Max(0, size);
+        _cover.Width = _cover.Height = size;
         _cover.VerticalAlignment = VerticalAlignment.Center;
         _cover.HorizontalAlignment = HorizontalAlignment.Center;
-        if (_config.PlayerLayout == "Record" && showCover)
+        if (shape == "Square") _cover.CornerRadius = new CornerRadius(0);
+        else if (shape == "Soft") _cover.CornerRadius = new CornerRadius(14);
+        else if (shape is "Circle" or "Record")
         {
-            _cover.CornerRadius = new CornerRadius(_cover.Width / 2);
-            _hole.Visibility = Visibility.Visible;
+            _cover.CornerRadius = new CornerRadius(size / 2);
+            if (shape == "Record") _hole.Visibility = Visibility.Visible;
         }
-        var align = wide ? TextAlignment.Left : TextAlignment.Center;
-        _title.TextAlignment = _artist.TextAlignment = _source.TextAlignment = align;
-        _source.Visibility = !wide || h >= 112 ? Visibility.Visible : Visibility.Collapsed;
-        }
+    }
 
     // ---------------------------------------------------------------- sessions
 
@@ -396,7 +424,7 @@ internal sealed class MediaView : Grid, IDisposable
             }
         }
         catch (Exception ex) { Log.Error(ex); }
-        _track.Visibility = has ? Visibility.Visible : Visibility.Hidden;
+        _track.Visibility = _config.BarStyle == "None" ? Visibility.Collapsed : has ? Visibility.Visible : Visibility.Hidden;
         _fill.Width = _track.ActualWidth * part;
     }
 
