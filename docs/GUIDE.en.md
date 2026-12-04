@@ -170,7 +170,7 @@ Menu → “More widgets” → “Combo haven (several sections)”. Several wi
 ![Combo havens side by side and stacked, sub-havens below](images-en/combo.png)
 
 - **Right-click → “Add section”**: folder, player, clock, countdown, system, mixer, audio output, calendar, note or inbox.
-- **Arranging sections**: side by side or stacked. Drag the dividers with the mouse.
+- **Arranging sections**: side by side or stacked. Drag the dividers with the mouse. Pulling an outer edge changes only the section at that edge; the others stay as they are. With the grid, dividers hop from cell to cell and land on a grid line, and "Align everything to the grid" aligns them too.
 - **Right-click inside a section**: shows that section's own settings, for example the time zones of its clock or its bars.
 
 ## Sub-havens

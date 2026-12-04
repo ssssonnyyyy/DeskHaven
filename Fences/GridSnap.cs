@@ -39,6 +39,10 @@ internal readonly struct GridSnap
     static int Index(double v, int origin, double cell) => (int)Math.Round((v - origin) / cell);
     int Px(int k, int origin, double offset) => origin + (int)Math.Round(k * _cell + offset);
 
+    /// <summary>The nearest boundary between cells: where a divider inside a combo haven belongs.</summary>
+    public int LineX(int x) => Px(Index(x, _ox, _cell), _ox, 0);
+    public int LineY(int y) => Px(Index(y, _oy, _cell), _oy, 0);
+
     public int Left(int x) => Px(Index(x - _gap / 2, _ox, _cell), _ox, _gap / 2);
     public int Top(int y) => Px(Index(y - _gap / 2, _oy, _cell), _oy, _gap / 2);
     public int Right(int x) => Px(Index(x + _gap / 2, _ox, _cell), _ox, -_gap / 2);

@@ -170,7 +170,7 @@ Menü → „Weitere Widgets“ → „Kombi-Haven (mehrere Bereiche)“. Mehrer
 ![Kombi-Havens nebeneinander und untereinander, darunter Unter-Havens](bilder/kombi.png)
 
 - **Rechtsklick → „Bereich hinzufügen“**: Ordner, Player, Uhr, Countdown, System, Mixer, Audioausgabe, Kalender, Notiz oder Eingang.
-- **Bereiche anordnen**: nebeneinander oder untereinander. Die Trennlinien lassen sich mit der Maus verschieben.
+- **Bereiche anordnen**: nebeneinander oder untereinander. Die Trennlinien lassen sich mit der Maus verschieben. Ziehst du an einer Außenkante, ändert sich nur der Bereich an dieser Kante; die anderen bleiben, wie sie sind. Mit Raster springen die Trennlinien von Zelle zu Zelle und landen auf einer Rasterlinie, „Alle ans Raster ausrichten“ richtet sie mit aus.
 - **Rechtsklick in einen Bereich**: zeigt dessen eigene Einstellungen, zum Beispiel die Zeitzonen der Uhr darin oder seine Balken.
 
 ## Unter-Havens

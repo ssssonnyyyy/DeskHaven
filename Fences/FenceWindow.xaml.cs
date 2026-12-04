@@ -800,6 +800,7 @@ public partial class FenceWindow : Window
         GetWindowRect(_hwnd, out _resizeRect);
         _resizeEdge = edge;
         _parked = false;
+        (WidgetHost.Content as ComboView)?.BeginOuterResize(edge.HasFlag(Edge.Left), edge.HasFlag(Edge.Top), edge.HasFlag(Edge.Right), edge.HasFlag(Edge.Bottom));
         CaptureMouse();
         e.Handled = true;
     }
@@ -823,6 +824,7 @@ public partial class FenceWindow : Window
     void EndResize()
     {
         _resizeEdge = Edge.None;
+        (WidgetHost.Content as ComboView)?.EndOuterResize();
         if (IsMouseCaptured) ReleaseMouseCapture();
         Cursor = null;
         _manager.SaveSoon();
@@ -866,6 +868,7 @@ public partial class FenceWindow : Window
         {
             var n = GridSnap.At(r, S).Rect(r, minW, minH);
             SetWindowPos(_hwnd, IntPtr.Zero, n.Left, n.Top, n.Right - n.Left, n.Bottom - n.Top, SWP_NOZORDER | SWP_NOACTIVATE);
+            (WidgetHost.Content as ComboView)?.AlignToGrid(); // the dividers inside too
         }
         CaptureBounds();
     }

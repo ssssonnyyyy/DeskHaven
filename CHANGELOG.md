@@ -8,12 +8,14 @@
 
 - **Anordnen mit Raster**: ein Bearbeitungsmodus, der den Desktop leicht abdunkelt und ein Raster zeigt. Havens und Widgets springen beim Verschieben von Zelle zu Zelle und wachsen oder schrumpfen am Rand um ganze Zellen. Zellengröße und Abstand sind einstellbar, „Alle ans Raster ausrichten“ ordnet alles auf einmal (mit Rückgängig). Auf Wunsch rastet alles auch danach weiter ein.
 - **System-Widget anordnen**: Rechtsklick → „Werte anordnen…“, dann die Werte an die gewünschte Stelle ziehen. Geht in allen Designs und Balken-Designs.
+- **Kombi-Haven am Raster**: Trennlinien springen im Raster von Zelle zu Zelle und werden beim Ausrichten mit ausgerichtet.
 - **Kette am Rand**: Bei Havens und Widgets ohne sichtbaren Titel erscheint das Kettensymbol beim Darüberfahren am Rand, an dem der Nachbar hängt.
 - **Schieberegler im Studio-Look**: in den Fenstern Einstellungen, Aussehen anpassen, Willkommen und Anordnen mit Raster.
 
 ### Behoben
 
 - Havens rasten am äußeren Bildschirmrand ein und lassen sich nicht mehr hinausschieben oder hinausziehen, auch wenn das Einklappen am Rand aus ist.
+- **Kombi-Haven**: Ziehen an der Außenkante verschob alle Trennlinien. Jetzt ändert sich nur der Bereich an dieser Kante.
 - **Uhr mit Sekunden**: Sie wurde jede Sekunde ein wenig größer oder kleiner. Ziffern haben jetzt eine feste Breite, auch im Countdown.
 - **Verbindung lösen**: Widgets ohne sichtbaren Titel ließen sich nicht von ihren Nachbarn lösen; jetzt geht das auch per Rechtsklick. Ein gelöstes Haven verband sich nach dem kleinsten Verschieben wieder.
 
@@ -106,12 +108,14 @@ Version 0.1.7 wurde nicht veröffentlicht; alles daraus steckt in 0.1.8.
 
 - **Arrange on grid**: an edit mode that dims the desktop a little and shows a grid. Havens and widgets hop from cell to cell when moved and grow or shrink by whole cells at their edges. Cell size and gap can be set, "Align everything to the grid" arranges it all at once (with undo). Optionally, everything keeps snapping afterwards.
 - **Arrange the system widget**: right-click → "Arrange values…", then drag the values to where you want them. Works in every style and bar style.
+- **Combo haven on the grid**: dividers hop from cell to cell on the grid and are aligned along with everything else.
 - **Chain on the edge**: on havens and widgets without a visible title, the chain icon shows on hover at the edge where the neighbour is attached.
 - **Studio-style sliders**: in the Settings, Adjust look, Welcome and Arrange on grid windows.
 
 ### Fixed
 
 - Havens snap to the outer screen edges and can no longer be pushed or resized past them, also with folding at the edge turned off.
+- **Combo haven**: pulling an outer edge moved every divider. Now only the section at that edge changes.
 - **Clock with seconds**: it grew and shrank a little every second. Digits now keep a fixed width, in the countdown too.
 - **Detaching**: widgets without a visible title could not be detached from their neighbours; this now also works by right-click. A detached haven connected again after the smallest move.
 

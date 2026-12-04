@@ -25,6 +25,8 @@ internal sealed class ComboView : Grid, IDisposable
     readonly FenceConfig _config;
     readonly FenceManager _manager;
     readonly List<(FenceConfig Config, FrameworkElement Host, FrameworkElement View)> _parts = new();
+    readonly List<GridSplitter> _splitters = new();
+    bool _outerResize;
 
     public ComboView(FenceConfig config, FenceManager manager)
     {
@@ -42,6 +44,7 @@ internal sealed class ComboView : Grid, IDisposable
         RowDefinitions.Clear();
         ColumnDefinitions.Clear();
         _parts.Clear();
+        _splitters.Clear();
         if (_config.Sections.Count == 0)
         {
             var hint = WidgetUi.Text(12, 0.6);
@@ -68,7 +71,15 @@ internal sealed class ComboView : Grid, IDisposable
                     Cursor = stacked ? Cursors.SizeNS : Cursors.SizeWE,
                 };
                 if (stacked) splitter.Height = 7; else splitter.Width = 7;
-                splitter.DragCompleted += (_, _) => StoreSizes();
+                int after = i;
+                // on the grid the divider moves cell by cell and lands on a line between two cells
+                splitter.DragStarted += (_, _) => splitter.DragIncrement = _manager.GridActive ? GridSnap.Size(_manager.Settings) : 1;
+                splitter.DragCompleted += (_, _) =>
+                {
+                    StoreSizes();
+                    if (_manager.GridActive) SnapDivider(after);
+                };
+                _splitters.Add(splitter);
                 var line = new Border { IsHitTestVisible = false, Margin = new Thickness(stacked ? 10 : 3, stacked ? 3 : 10, stacked ? 10 : 3, stacked ? 3 : 10) };
                 line.SetResourceReference(Border.BackgroundProperty, "HoverBrush");
                 Place(line, stacked, i * 2 - 1);
@@ -98,7 +109,80 @@ internal sealed class ComboView : Grid, IDisposable
     void StoreSizes()
     {
         foreach (var (config, host, _) in _parts)
-            config.Weight = Math.Round((_config.SectionsStacked ? host.ActualHeight : host.ActualWidth) / 100.0, 3);
+            config.Weight = Math.Round(Size(host) / 100.0, 3);
+        _manager.SaveSoon();
+    }
+
+    double Size(FrameworkElement host) => _config.SectionsStacked ? host.ActualHeight : host.ActualWidth;
+
+    /// <summary>Weights hold the sizes in hundreds of DIPs, so as stars they keep the layout exactly as it is.</summary>
+    void ApplyWeights()
+    {
+        for (int k = 0; k < _parts.Count; k++)
+            SetLength(k, new GridLength(Math.Max(0.05, _parts[k].Config.Weight), GridUnitType.Star));
+    }
+
+    void SetLength(int section, GridLength length)
+    {
+        if (_config.SectionsStacked) RowDefinitions[section * 2].Height = length;
+        else ColumnDefinitions[section * 2].Width = length;
+    }
+
+    /// <summary>
+    /// Pulling an outer edge changes only the section at that edge: the others and the dividers stay where they are.
+    /// </summary>
+    public void BeginOuterResize(bool left, bool top, bool right, bool bottom)
+    {
+        bool stacked = _config.SectionsStacked;
+        bool start = stacked ? top : left, end = stacked ? bottom : right;
+        if (_parts.Count < 2 || !(start || end)) return;
+        int elastic = start ? 0 : _parts.Count - 1;
+        for (int k = 0; k < _parts.Count; k++)
+            SetLength(k, k == elastic ? new GridLength(1, GridUnitType.Star) : new GridLength(Size(_parts[k].Host)));
+        _outerResize = true;
+    }
+
+    public void EndOuterResize()
+    {
+        if (!_outerResize) return;
+        _outerResize = false;
+        UpdateLayout();
+        StoreSizes();
+        ApplyWeights();
+    }
+
+    /// <summary>Puts every divider on the nearest line between grid cells ("align all").</summary>
+    public void AlignToGrid()
+    {
+        UpdateLayout();
+        StoreSizes();
+        for (int i = 1; i < _parts.Count; i++) SnapDivider(i);
+    }
+
+    /// <summary>Moves the divider before section <paramref name="after"/> onto the nearest grid line.</summary>
+    void SnapDivider(int after)
+    {
+        if (Window.GetWindow(this) is not Window window || after < 1 || after > _splitters.Count) return;
+        var splitter = _splitters[after - 1];
+        if (!splitter.IsLoaded) return;
+        UpdateLayout();
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+        NativeMethods.GetWindowRect(hwnd, out var r);
+        var g = GridSnap.At(r, _manager.Settings);
+        bool stacked = _config.SectionsStacked;
+        var center = splitter.PointToScreen(new Point(splitter.ActualWidth / 2, splitter.ActualHeight / 2)); // pixels
+        int at = (int)Math.Round(stacked ? center.Y : center.X);
+        int line = stacked ? g.LineY(at) : g.LineX(at);
+        double d = (line - at) / VisualTreeHelper.GetDpi(this).DpiScaleX;
+        if (Math.Abs(d) < 0.5) return;
+        var prev = _parts[after - 1].Config;
+        var next = _parts[after].Config;
+        double a = Size(_parts[after - 1].Host) + d, b = Size(_parts[after].Host) - d;
+        if (a < 50 || b < 50) return; // no room on that side: leave it
+        prev.Weight = Math.Round(a / 100.0, 3);
+        next.Weight = Math.Round(b / 100.0, 3);
+        ApplyWeights();
+        UpdateLayout();
         _manager.SaveSoon();
     }
 
