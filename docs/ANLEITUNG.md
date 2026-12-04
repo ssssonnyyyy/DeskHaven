@@ -152,6 +152,15 @@ Rechtsklick → „Werte anzeigen“: Prozessor, Arbeitsspeicher, Grafikkarte, G
   - Gezählt werden die Bilder des Programms im Vordergrund. Nichts wird in Spiele eingeschleust.
   - PresentMon läuft nur, solange die FPS zu sehen sind.
 
+### Bildschirmhelligkeit
+
+Menü → „Weitere Widgets“ → „Bildschirmhelligkeit“: ein Regler pro Monitor und bei mehreren einer für alle, liegend oder hochkant (Rechtsklick). Im Lautstärkemixer lassen sich die Regler dazuholen: Rechtsklick → „Bildschirmhelligkeit mit anzeigen“. Auch als Bereich im Kombi-Haven.
+
+- Externe Monitore werden über DDC/CI gesteuert. Erscheint ein Monitor nicht, DDC/CI in seinem eigenen Menü einschalten. Manche Fernseher, Adapter und Docks leiten es nicht weiter.
+- Laptop-Displays steuert DeskHaven über Windows.
+
+![Helligkeitsregler in allen Designs und im Lautstärkemixer](bilder/helligkeit.png)
+
 ### Lautstärkemixer und Audioausgabe
 
 ![Studio-Design: Mixer liegend und hochkant, Systemwerte, Player, Programme und Audioausgabe](bilder/studio.png)

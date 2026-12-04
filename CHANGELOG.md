@@ -2,6 +2,12 @@
 
 [English below](#changes-english)
 
+## Unveröffentlicht
+
+### Neu
+
+- **Bildschirmhelligkeit**: eigenes Widget mit einem Regler pro Monitor und einem für alle, auf Wunsch auch im Lautstärkemixer und als Bereich im Kombi-Haven. Externe Monitore über DDC/CI, Laptop-Displays über Windows.
+
 ## 0.1.9 – 4. Dezember 2026
 
 ### Neu
@@ -101,6 +107,12 @@ Version 0.1.7 wurde nicht veröffentlicht; alles daraus steckt in 0.1.8.
 ---
 
 # Changes (English)
+
+## Unreleased
+
+### New
+
+- **Screen brightness**: a widget of its own with one fader per monitor and one for all, optionally also inside the volume mixer and as a combo haven section. External monitors over DDC/CI, laptop displays through Windows.
 
 ## 0.1.9 – December 4, 2026
 

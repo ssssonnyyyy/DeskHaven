@@ -296,7 +296,17 @@ internal sealed class MixerView : ScrollViewer, IDisposable
     {
         try
         {
-            var channels = Audio.Channels();
+            // The same faders serve the volume mixer, the brightness widget, or both in one.
+            bool only = _config.Widget == "Brightness";
+            var channels = only ? new List<Channel>() : Audio.Channels();
+            if (only || _config.MixerBrightness) channels.AddRange(Brightness.Channels());
+            if (only && channels.Count == 0)
+            {
+                Hint(Brightness.Known
+                    ? L.T("Kein Bildschirm lässt sich steuern. Bei externen Monitoren im Monitormenü DDC/CI einschalten.")
+                    : "…");
+                return;
+            }
             bool studio = TryFindResource("StudioLook") is true;
             var shape = studio + "|" + _config.MixerUpright + "|" + string.Join("|", channels.Select(c => c.Id));
             if (shape != _shape) { _shape = shape; Build(channels, studio); }
@@ -318,8 +328,22 @@ internal sealed class MixerView : ScrollViewer, IDisposable
         }
     }
 
+    void Hint(string text)
+    {
+        if (_shape == "hint:" + text) return;
+        _shape = "hint:" + text;
+        _rows.Clear();
+        var t = WidgetUi.Text(12, 0.7);
+        t.Text = text;
+        t.TextWrapping = TextWrapping.Wrap;
+        t.TextAlignment = TextAlignment.Center;
+        t.Margin = new Thickness(14, 10, 14, 10);
+        Content = t;
+    }
+
     void Build(List<Channel> channels, bool studio)
     {
+        bool only = _config.Widget == "Brightness";
         _rows.Clear();
         var used = new HashSet<int>();
         bool upright = _config.MixerUpright;
@@ -330,19 +354,28 @@ internal sealed class MixerView : ScrollViewer, IDisposable
         foreach (var c in channels)
         {
             var name = WidgetUi.Text(11.5, 1, c.Id.Length == 0 ? FontWeights.SemiBold : FontWeights.Normal);
-            name.Text = c.Name;
-            name.ToolTip = L.T("Klicken: stumm schalten");
-            name.Cursor = System.Windows.Input.Cursors.Hand;
+            name.Text = !only && c.Id == Brightness.All ? L.T("Helligkeit") : c.Name; // between volumes, "All" would not say what
+            bool light = c.Id.StartsWith(Brightness.Prefix); // brightness has no mute
+            if (!light)
+            {
+                name.ToolTip = L.T("Klicken: stumm schalten");
+                name.Cursor = System.Windows.Input.Cursors.Hand;
+            }
             var value = WidgetUi.Text(11, 0.7);
             var slider = Fader(upright);
             var id = c.Id;
             slider.ValueChanged += (_, e) =>
             {
                 if (_filling) return;
-                try { Audio.Set(id, (float)(e.NewValue / 100), false); value.Text = $"{e.NewValue:0} %"; slider.Opacity = 1; }
+                try
+                {
+                    if (light) Brightness.Set(id, (float)(e.NewValue / 100));
+                    else Audio.Set(id, (float)(e.NewValue / 100), false);
+                    value.Text = $"{e.NewValue:0} %"; slider.Opacity = 1;
+                }
                 catch (Exception ex) { Log.Error(ex); }
             };
-            name.MouseLeftButtonDown += (_, e) =>
+            if (!light) name.MouseLeftButtonDown += (_, e) =>
             {
                 e.Handled = true;
                 try { Audio.Set(id, null, name.Tag is not true); Update(); }
@@ -372,7 +405,7 @@ internal sealed class MixerView : ScrollViewer, IDisposable
                 row.Children.Add(head);
                 row.Children.Add(slider);
             }
-            var key = c.Id.Length == 0 ? "master" : c.Id;
+            var key = c.Id.Length == 0 || (c.Id == Brightness.All && _config.Widget == "Brightness") ? "master" : c.Id;
             FenceLook.ColorRow(row, _config, key, studio, ColorSlot(key, used), upright);
             row.Background = Brushes.Transparent; // the whole row answers a right click
             row.Tag = new FenceLook.ColorKey(key, c.Name);

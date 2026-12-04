@@ -150,6 +150,7 @@ public sealed class FenceManager
         "System" => "System",
         "Mixer" => "Lautstärke",
         "Devices" => "Audioausgabe",
+        "Brightness" => "Helligkeit",
         "Combo" => "Kombi",
         _ => "Medien",
     };

@@ -26,7 +26,7 @@ public partial class FenceWindow : Window
               CmdNewFence = 0x8005, CmdRemoveFence = 0x8006, CmdLock = 0x8007, CmdCollapse = 0x8008,
               CmdDetachTab = 0x8009, CmdSettings = 0x800A, CmdLabels = 0x800B, CmdCustomColor = 0x800C,
               CmdColorDefault = 0x800D, CmdStyleDefault = 0x800E, CmdOpacityDefault = 0x800F, CmdIconDefault = 0x8010,
-              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C, CmdPickCover = 0x801D, CmdClearCover = 0x801E, CmdLookPanel = 0x801F, CmdSeconds = 0x8020, CmdConverter = 0x8021, CmdZoneBase = 0x8600, CmdAddTab = 0x8030, CmdRemoveTab = 0x8031, CmdAlignLeft = 0x8032, CmdAlignCenter = 0x8033, CmdAlignRight = 0x8034, CmdTitleAlways = 0x8035, CmdTitleHover = 0x8036, CmdTitleNone = 0x8037, CmdNewCountdown = 0x8038, CmdGetHwInfo = 0x803C, CmdBlockBase = 0x8750, CmdBarBase = 0x87A0, CmdNewMixer = 0x803D, CmdNewDevices = 0x803E, CmdNewCombo = 0x8041, CmdOpenInside = 0x8042, CmdNewSubHaven = 0x8043, CmdRemoveSection = 0x8044, CmdStacked = 0x8045, CmdSideBySide = 0x8046, CmdSectionFolder = 0x8047, CmdFpsSetup = 0x8048, CmdOnlineCovers = 0x8049, CmdGridEditor = 0x804A, CmdLinkToggle = 0x804B, CmdArrangeBlocks = 0x804C, CmdPlayerBase = 0x8800, CmdChannelBase = 0x8900, CmdChannelCustom = 0x8940, CmdChannelReset = 0x8941, CmdSectionBase = 0x87C0, CmdMixerLying = 0x803F, CmdMixerUpright = 0x8040, CmdEditCountdown = 0x8039, CmdNoDate = 0x803A, Cmd12h = 0x803B, CmdClockLayout = 0x8700, CmdClockWeight = 0x8710, CmdClockFont = 0x8720, CmdClockAccent = 0x8730,
+              CmdTitleDefault = 0x8011, CmdTitleTop = 0x8012, CmdTitleBottom = 0x8013, CmdNewMedia = 0x8014, CmdNewCalendar = 0x8015, CmdCalendarSetup = 0x8016, CmdEdgeDock = 0x8017, CmdCoverView = 0x8018, CmdNewInbox = 0x8019, CmdNewClock = 0x801A, CmdNewNote = 0x801B, CmdNewSystem = 0x801C, CmdPickCover = 0x801D, CmdClearCover = 0x801E, CmdLookPanel = 0x801F, CmdSeconds = 0x8020, CmdConverter = 0x8021, CmdZoneBase = 0x8600, CmdAddTab = 0x8030, CmdRemoveTab = 0x8031, CmdAlignLeft = 0x8032, CmdAlignCenter = 0x8033, CmdAlignRight = 0x8034, CmdTitleAlways = 0x8035, CmdTitleHover = 0x8036, CmdTitleNone = 0x8037, CmdNewCountdown = 0x8038, CmdGetHwInfo = 0x803C, CmdBlockBase = 0x8750, CmdBarBase = 0x87A0, CmdNewMixer = 0x803D, CmdNewDevices = 0x803E, CmdNewCombo = 0x8041, CmdOpenInside = 0x8042, CmdNewSubHaven = 0x8043, CmdRemoveSection = 0x8044, CmdStacked = 0x8045, CmdSideBySide = 0x8046, CmdSectionFolder = 0x8047, CmdFpsSetup = 0x8048, CmdOnlineCovers = 0x8049, CmdGridEditor = 0x804A, CmdLinkToggle = 0x804B, CmdArrangeBlocks = 0x804C, CmdNewBrightness = 0x804D, CmdMixerBrightness = 0x804E, CmdPlayerBase = 0x8800, CmdChannelBase = 0x8900, CmdChannelCustom = 0x8940, CmdChannelReset = 0x8941, CmdSectionBase = 0x87C0, CmdMixerLying = 0x803F, CmdMixerUpright = 0x8040, CmdEditCountdown = 0x8039, CmdNoDate = 0x803A, Cmd12h = 0x803B, CmdClockLayout = 0x8700, CmdClockWeight = 0x8710, CmdClockFont = 0x8720, CmdClockAccent = 0x8730,
               CmdOpacityBase = 0x8100, CmdStyleBase = 0x8200, CmdColorBase = 0x8300, CmdIconBase = 0x8400,
               CmdSortBase = 0x8500;
 
@@ -121,7 +121,7 @@ public partial class FenceWindow : Window
         IDisposable? widget = config.Widget switch
         {
             "Media" => new MediaView(config),
-            "Mixer" => new MixerView(config),
+            "Mixer" or "Brightness" => new MixerView(config),
             "Devices" => new DevicesView(),
             "Combo" => new ComboView(config, manager),
             "Calendar" => new CalendarView(),
@@ -423,6 +423,7 @@ public partial class FenceWindow : Window
                 "Clock" => (260, 150),
                 "System" => (280, 190),
                 "Mixer" => (320, 260),
+                "Brightness" => (300, 180),
                 "Devices" => (280, 180),
                 "Combo" => (640, 280),
                 "Note" => (300, 220),
@@ -1737,6 +1738,8 @@ public partial class FenceWindow : Window
             });
         }
         if (target.Widget == "Mixer")
+            custom.Insert(0, new(CmdMixerBrightness, L.T("Bildschirmhelligkeit mit anzeigen"), target.MixerBrightness));
+        if (target.Widget is "Mixer" or "Brightness")
             custom.InsertRange(0, new MenuEntry[]
             {
                 new(CmdMixerLying, L.T("Regler liegend"), !target.MixerUpright),
@@ -1799,6 +1802,7 @@ public partial class FenceWindow : Window
                 new(CmdNewSystem, L.T("System")),
                 new(CmdNewMixer, L.T("Lautstärkemixer")),
                 new(CmdNewDevices, L.T("Audioausgabe")),
+                new(CmdNewBrightness, L.T("Bildschirmhelligkeit")),
                 new(CmdNewCombo, L.T("Kombi-Haven (mehrere Bereiche)")),
             }),
             new MenuEntry(CmdSettings, L.T("Einstellungen…")),
@@ -1914,6 +1918,12 @@ public partial class FenceWindow : Window
                 break;
             case CmdNewMixer: _manager.CreateWidget("Mixer"); break;
             case CmdNewDevices: _manager.CreateWidget("Devices"); break;
+            case CmdNewBrightness: _manager.CreateWidget("Brightness"); break;
+            case CmdMixerBrightness:
+                TargetConfig.MixerBrightness = !TargetConfig.MixerBrightness;
+                (TargetView as MixerView)?.Rebuild();
+                _manager.SaveSoon();
+                break;
             case CmdMixerLying:
             case CmdMixerUpright:
                 TargetConfig.MixerUpright = id == CmdMixerUpright;

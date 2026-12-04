@@ -9,7 +9,7 @@ Desktop-Organizer für Windows 10/11: Havens bündeln Dateien und Verknüpfungen
 - Fünf Designs (Kantig, Abgerundet, Kristall, Bonbon, Studio), Farben, Deckkraft, Titel und Scrollleisten nach Wunsch
 - Kombi-Havens: mehrere Widgets und Ordner in einem Fenster
 - Assistent zum automatischen Sortieren des Desktops
-- Widgets: Media-Player als Baukasten, Kalender (iCal-Adresse, nur lesen), Uhr mit Zeitzonen und Umrechner, Countdown, Lautstärkemixer, Audioausgabe
+- Widgets: Media-Player als Baukasten, Kalender (iCal-Adresse, nur lesen), Uhr mit Zeitzonen und Umrechner, Countdown, Lautstärkemixer, Audioausgabe, Bildschirmhelligkeit
 - System-Widget mit Prozessor, Grafikkarte, Temperaturen, FPS, Netzwerk und Laufwerken
 - Schnellsuche per Strg+Alt+Leertaste, Eingang für neue Downloads, Notiz
 - Spiele mit Covern (Steam, Epic, selbst gemalt) und „Zuletzt gespielt“, auf Wunsch Farbe passend zum Hintergrundbild

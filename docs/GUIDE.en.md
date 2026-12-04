@@ -152,6 +152,15 @@ Right-click → “Values shown”: processor, memory, graphics card, GPU temper
   - It counts the frames of the program in front. Nothing is injected into games.
   - PresentMon only runs while the FPS are on screen.
 
+### Screen brightness
+
+Menu → “More widgets” → “Screen brightness”: one fader per monitor and, with several, one for all, lying or upright (right-click). The volume mixer can show them too: right-click → “Also show screen brightness”. Also available as a section in a combo haven.
+
+- External monitors are controlled over DDC/CI. If a monitor is missing, turn DDC/CI on in its own menu. Some TVs, adapters and docks do not pass it through.
+- Laptop displays are controlled through Windows.
+
+![Brightness faders in every style and inside the volume mixer](images-en/brightness.png)
+
 ### Volume mixer and audio output
 
 ![Studio style: mixer lying and upright, system values, player, programs and audio output](images-en/studio.png)

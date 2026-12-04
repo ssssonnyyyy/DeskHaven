@@ -19,7 +19,7 @@ internal sealed class ComboView : Grid, IDisposable
     public static readonly (string Id, string Name)[] Kinds =
     {
         ("", "Ordner…"), ("Media", "Media-Player"), ("Clock", "Uhr"), ("Countdown", "Countdown"), ("System", "System"),
-        ("Mixer", "Lautstärkemixer"), ("Devices", "Audioausgabe"), ("Calendar", "Kalender"), ("Note", "Notiz"), ("Inbox", "Eingang"),
+        ("Mixer", "Lautstärkemixer"), ("Devices", "Audioausgabe"), ("Brightness", "Bildschirmhelligkeit"), ("Calendar", "Kalender"), ("Note", "Notiz"), ("Inbox", "Eingang"),
     };
 
     readonly FenceConfig _config;
@@ -195,7 +195,7 @@ internal sealed class ComboView : Grid, IDisposable
         "Countdown" => new CountdownView(c, _manager.SaveSoon),
         "Note" => new NoteView(c, _manager.SaveSoon),
         "System" => new SystemView(FenceWindow.WithDefaultBlocks(c)),
-        "Mixer" => new MixerView(c),
+        "Mixer" or "Brightness" => new MixerView(c),
         "Devices" => new DevicesView(),
         _ => new FolderPanel(c.Tabs.Count > 0 ? c.Tabs[0].Folder : ""),
     };
