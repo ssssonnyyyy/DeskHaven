@@ -195,7 +195,7 @@ internal static class Audio
         list.Add(new Channel("", L.T("Gesamt"), level, muted));
         var seen = new HashSet<int>();
         foreach (var d in ActiveDevices())
-            foreach (var (id, name, volume, _) in Sessions(d, seen))
+            foreach (var (id, name, volume, _, _) in Sessions(d, seen))
             {
                 if (list.Any(c => c.Id == id)) continue;
                 volume.GetMasterVolume(out var v);
@@ -207,7 +207,7 @@ internal static class Audio
         return list;
     }
 
-    static IEnumerable<(string Id, string Name, ISimpleAudioVolume Volume, int Pid)> Sessions(IMMDevice device, HashSet<int>? seen = null)
+    static IEnumerable<(string Id, string Name, ISimpleAudioVolume Volume, int Pid, int State)> Sessions(IMMDevice device, HashSet<int>? seen = null)
     {
         if (Activate<IAudioSessionManager2>(device).GetSessionEnumerator(out var sessions) != 0) yield break;
         sessions.GetCount(out var count);
@@ -235,7 +235,7 @@ internal static class Audio
                 }
                 catch (Exception) { continue; } // the program just ended
             }
-            yield return (id, name, (ISimpleAudioVolume)s, pid);
+            yield return (id, name, (ISimpleAudioVolume)s, pid, state);
         }
     }
 
@@ -251,23 +251,39 @@ internal static class Audio
         try
         {
             var paths = AppPaths(appId);
+            // Chromium browsers hide their app id: then the browser that is making sound is the best guess
+            bool chromium = key.StartsWith("chromium");
+            (string Id, ISimpleAudioVolume Volume, int State)? guess = null;
             foreach (var d in ActiveDevices())
-                foreach (var (id, name, volume, pid) in Sessions(d))
+                foreach (var (id, name, volume, pid, state) in Sessions(d))
                 {
                     if (id == "system") continue;
                     string a = Norm(id), b = Norm(name);
                     bool match = (a.Length >= 3 && key.Contains(a)) || (b.Length >= 3 && key.Contains(b))
                         || (key.Contains("zunemusic") && (a.Contains("mediaplayer") || a.Contains("music") || a.Contains("zune")))
                         || (paths.Count > 0 && PathOf(pid) is { } path && paths.Contains(path));
-                    if (!match) continue;
+                    if (!match)
+                    {
+                        if (chromium && Browsers.Any(a.Contains) && (guess == null || (state == 1 && guess.Value.State != 1)))
+                            guess = (id, volume, state);
+                        continue;
+                    }
                     volume.GetMasterVolume(out var level);
                     volume.GetMute(out var muted);
                     return (id, level, muted);
                 }
+            if (guess is { } g)
+            {
+                g.Volume.GetMasterVolume(out var level);
+                g.Volume.GetMute(out var muted);
+                return (g.Id, level, muted);
+            }
         }
         catch (Exception ex) { Log.Error(ex); }
         return null;
     }
+
+    static readonly string[] Browsers = { "opera", "chrome", "msedge", "brave", "vivaldi", "chromium", "yandex" };
 
     [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
@@ -370,7 +386,7 @@ internal static class Audio
             return;
         }
         foreach (var d in ActiveDevices())
-            foreach (var (sid, _, volume, _) in Sessions(d))
+            foreach (var (sid, _, volume, _, _) in Sessions(d))
             {
                 if (sid != id) continue; // a program may hold several sessions
                 if (level is { } l) volume.SetMasterVolume(l, ref context);
