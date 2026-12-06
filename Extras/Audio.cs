@@ -195,7 +195,7 @@ internal static class Audio
         list.Add(new Channel("", L.T("Gesamt"), level, muted));
         var seen = new HashSet<int>();
         foreach (var d in ActiveDevices())
-            foreach (var (id, name, volume) in Sessions(d, seen))
+            foreach (var (id, name, volume, _) in Sessions(d, seen))
             {
                 if (list.Any(c => c.Id == id)) continue;
                 volume.GetMasterVolume(out var v);
@@ -207,7 +207,7 @@ internal static class Audio
         return list;
     }
 
-    static IEnumerable<(string Id, string Name, ISimpleAudioVolume Volume)> Sessions(IMMDevice device, HashSet<int>? seen = null)
+    static IEnumerable<(string Id, string Name, ISimpleAudioVolume Volume, int Pid)> Sessions(IMMDevice device, HashSet<int>? seen = null)
     {
         if (Activate<IAudioSessionManager2>(device).GetSessionEnumerator(out var sessions) != 0) yield break;
         sessions.GetCount(out var count);
@@ -216,11 +216,11 @@ internal static class Audio
             sessions.GetSession(i, out var s);
             s.GetState(out var state);
             if (state == 2) continue; // expired
-            string id, name;
+            string id, name; int pid = 0;
             if (s.IsSystemSoundsSession() == 0) { id = "system"; name = L.T("Systemklänge"); }
             else
             {
-                s.GetProcessId(out var pid);
+                s.GetProcessId(out pid);
                 seen?.Add(pid);
                 try
                 {
@@ -235,7 +235,7 @@ internal static class Audio
                 }
                 catch (Exception) { continue; } // the program just ended
             }
-            yield return (id, name, (ISimpleAudioVolume)s);
+            yield return (id, name, (ISimpleAudioVolume)s, pid);
         }
     }
 
@@ -250,13 +250,15 @@ internal static class Audio
         if (key.Length == 0) return null;
         try
         {
+            var paths = AppPaths(appId);
             foreach (var d in ActiveDevices())
-                foreach (var (id, name, volume) in Sessions(d))
+                foreach (var (id, name, volume, pid) in Sessions(d))
                 {
                     if (id == "system") continue;
                     string a = Norm(id), b = Norm(name);
                     bool match = (a.Length >= 3 && key.Contains(a)) || (b.Length >= 3 && key.Contains(b))
-                        || (key.Contains("zunemusic") && (a.Contains("mediaplayer") || a.Contains("music") || a.Contains("zune")));
+                        || (key.Contains("zunemusic") && (a.Contains("mediaplayer") || a.Contains("music") || a.Contains("zune")))
+                        || (paths.Count > 0 && PathOf(pid) is { } path && paths.Contains(path));
                     if (!match) continue;
                     volume.GetMasterVolume(out var level);
                     volume.GetMute(out var muted);
@@ -265,6 +267,87 @@ internal static class Audio
         }
         catch (Exception ex) { Log.Error(ex); }
         return null;
+    }
+
+    [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetApplicationUserModelId(IntPtr process, ref uint length, System.Text.StringBuilder id);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr process, int flags, System.Text.StringBuilder name, ref int size);
+
+    static readonly Dictionary<int, string?> PathCache = new();
+    static readonly Dictionary<string, (HashSet<string> Paths, DateTime At)> AppCache = new();
+
+    static string? PathOf(int pid)
+    {
+        if (pid == 0) return null;
+        if (PathCache.TryGetValue(pid, out var known)) return known;
+        string? path = null;
+        var h = OpenProcess(0x1000, false, pid); // query limited information
+        if (h != IntPtr.Zero)
+        {
+            var sb = new System.Text.StringBuilder(520);
+            int size = sb.Capacity;
+            if (QueryFullProcessImageName(h, 0, sb, ref size)) path = sb.ToString().ToLowerInvariant();
+            CloseHandle(h);
+        }
+        if (PathCache.Count > 500) PathCache.Clear();
+        return PathCache[pid] = path;
+    }
+
+    /// <summary>
+    /// Programs like Chromium report a hashed app id that is no program name: find the process that announced
+    /// it and take its file, because the sound of a browser comes from a helper process of the same file.
+    /// </summary>
+    static HashSet<string> AppPaths(string appId)
+    {
+        if (AppCache.TryGetValue(appId, out var cached) && (cached.Paths.Count > 0 || DateTime.Now - cached.At < TimeSpan.FromSeconds(20)))
+            return cached.Paths;
+        var paths = new HashSet<string>();
+        foreach (var p in Process.GetProcesses())
+        {
+            using (p)
+            {
+                var h = OpenProcess(0x1000, false, p.Id);
+                if (h == IntPtr.Zero) continue;
+                uint len = 256;
+                var sb = new System.Text.StringBuilder((int)len);
+                if (GetApplicationUserModelId(h, ref len, sb) == 0 && string.Equals(sb.ToString(), appId, StringComparison.OrdinalIgnoreCase)
+                    && PathOf(p.Id) is { } path) paths.Add(path);
+                CloseHandle(h);
+            }
+        }
+        // Chromium (browsers, CEF programs) sets the id on its windows, not on the process
+        EnumWindows((h, _) =>
+        {
+            try
+            {
+                if (WindowAppId(h) is { } id && string.Equals(id, appId, StringComparison.OrdinalIgnoreCase))
+                {
+                    GetWindowThreadProcessId(h, out var pid);
+                    if (PathOf((int)pid) is { } path) paths.Add(path);
+                }
+            }
+            catch (Exception) { }
+            return true;
+        }, IntPtr.Zero);
+        AppCache[appId] = (paths, DateTime.Now);
+        return paths;
+    }
+
+    delegate bool EnumWindowsProc(IntPtr window, IntPtr param);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc proc, IntPtr param);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+    [DllImport("shell32.dll")] static extern int SHGetPropertyStoreForWindow(IntPtr window, ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object store);
+
+    static string? WindowAppId(IntPtr window)
+    {
+        var iid = typeof(IPropertyStore).GUID;
+        if (SHGetPropertyStoreForWindow(window, ref iid, out var o) != 0 || o is not IPropertyStore store) return null;
+        var key = new PropertyKey { Format = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), Id = 5 }; // System.AppUserModel.ID
+        if (store.GetValue(ref key, out var value) != 0) return null;
+        var id = value.Type == 31 ? Marshal.PtrToStringUni(value.Value) : null;
+        PropVariantClear(ref value);
+        return id;
     }
 
     static readonly Dictionary<int, (string Id, string Name)> Names = new();
@@ -287,7 +370,7 @@ internal static class Audio
             return;
         }
         foreach (var d in ActiveDevices())
-            foreach (var (sid, _, volume) in Sessions(d))
+            foreach (var (sid, _, volume, _) in Sessions(d))
             {
                 if (sid != id) continue; // a program may hold several sessions
                 if (level is { } l) volume.SetMasterVolume(l, ref context);
