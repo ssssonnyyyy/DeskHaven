@@ -2,6 +2,12 @@
 
 [English below](#changes-english)
 
+## 0.2.3 – 6. Dezember 2026
+
+### Behoben
+
+- **Media-Player-Lautstärke**: Der Regler fehlte bei Spotify und anderen Chromium-Programmen, weil sie sich mit einer Hash-ID statt ihrem Namen melden. Sie werden jetzt erkannt.
+
 ## 0.2.2 – 6. Dezember 2026
 
 ### Neu
@@ -125,6 +131,12 @@ Version 0.1.7 wurde nicht veröffentlicht; alles daraus steckt in 0.1.8.
 ---
 
 # Changes (English)
+
+## 0.2.3 – 6 December 2026
+
+### Fixed
+
+- **Media player volume**: the slider was missing for Spotify and other Chromium programs, because they report a hashed id instead of their name. They are now recognised.
 
 ## 0.2.2 – 6 December 2026
 
