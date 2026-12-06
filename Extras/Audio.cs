@@ -251,7 +251,7 @@ internal static class Audio
         try
         {
             var paths = AppPaths(appId);
-            // Chromium browsers hide their app id: then the browser that is making sound is the best guess
+            // Chromium browsers and CEF programs (Spotify …) hide their app id: then the one making sound is the best guess
             bool chromium = key.StartsWith("chromium");
             (string Id, ISimpleAudioVolume Volume, int State)? guess = null;
             foreach (var d in ActiveDevices())
@@ -264,7 +264,7 @@ internal static class Audio
                         || (paths.Count > 0 && PathOf(pid) is { } path && paths.Contains(path));
                     if (!match)
                     {
-                        if (chromium && Browsers.Any(a.Contains) && (guess == null || (state == 1 && guess.Value.State != 1)))
+                        if (chromium && IsChromium(a, pid) && (guess == null || (state == 1 && guess.Value.State != 1)))
                             guess = (id, volume, state);
                         continue;
                     }
@@ -281,6 +281,14 @@ internal static class Audio
         }
         catch (Exception ex) { Log.Error(ex); }
         return null;
+    }
+
+    /// <summary>A browser by name, or any program that ships the Chromium Embedded Framework next to its exe.</summary>
+    static bool IsChromium(string normalizedName, int pid)
+    {
+        if (Browsers.Any(normalizedName.Contains)) return true;
+        try { return PathOf(pid) is { } path && System.IO.File.Exists(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path)!, "libcef.dll")); }
+        catch (Exception) { return false; }
     }
 
     static readonly string[] Browsers = { "opera", "chrome", "msedge", "brave", "vivaldi", "chromium", "yandex" };
