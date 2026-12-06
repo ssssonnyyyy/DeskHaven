@@ -239,6 +239,34 @@ internal static class Audio
         }
     }
 
+    /// <summary>
+    /// The volume of the program behind a media session (Windows names it by app id, the mixer by process).
+    /// Null if no sound session of that program is open.
+    /// </summary>
+    public static (string Id, float Level, bool Muted)? ForApp(string appId)
+    {
+        static string Norm(string s) => new string(s.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+        var key = Norm(appId);
+        if (key.Length == 0) return null;
+        try
+        {
+            foreach (var d in ActiveDevices())
+                foreach (var (id, name, volume) in Sessions(d))
+                {
+                    if (id == "system") continue;
+                    string a = Norm(id), b = Norm(name);
+                    bool match = (a.Length >= 3 && key.Contains(a)) || (b.Length >= 3 && key.Contains(b))
+                        || (key.Contains("zunemusic") && (a.Contains("mediaplayer") || a.Contains("music") || a.Contains("zune")));
+                    if (!match) continue;
+                    volume.GetMasterVolume(out var level);
+                    volume.GetMute(out var muted);
+                    return (id, level, muted);
+                }
+        }
+        catch (Exception ex) { Log.Error(ex); }
+        return null;
+    }
+
     static readonly Dictionary<int, (string Id, string Name)> Names = new();
 
     static string? Friendly(Process p)

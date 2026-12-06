@@ -91,6 +91,8 @@ public sealed class FenceConfig
     public string PlayerButtons { get; set; } = "";
     public string PlayerArtist { get; set; } = "";
     public string PlayerSource { get; set; } = "";
+    /// <summary>"" = show the volume of the playing program, "Off" = hide it.</summary>
+    public string PlayerVolume { get; set; } = "";
     /// <summary>Clock face: "" classic, "Stacked", "Analog"; weight, font family and accent color.</summary>
     public string ClockLayout { get; set; } = "";
     public string ClockWeight { get; set; } = "";

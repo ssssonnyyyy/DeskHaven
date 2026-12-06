@@ -25,16 +25,17 @@ internal static class PlayerDesign
             c => c.BarStyle, (c, v) => c.BarStyle = v),
         new("Interpret", new[] { ("", "Anzeigen"), ("Off", "Ausblenden") }, c => c.PlayerArtist, (c, v) => c.PlayerArtist = v),
         new("Quelle (App)", new[] { ("", "Anzeigen"), ("Off", "Ausblenden") }, c => c.PlayerSource, (c, v) => c.PlayerSource = v),
+        new("Lautstärke", new[] { ("", "Anzeigen"), ("Off", "Ausblenden") }, c => c.PlayerVolume, (c, v) => c.PlayerVolume = v),
     };
 
     /// <summary>Values in the order of Parts.</summary>
     public static readonly (string Name, string[] Values)[] Presets =
     {
-        ("Klassisch", new[] { "", "", "", "", "", "", "" }),
-        ("Schlank", new[] { "None", "", "Center", "", "Line", "", "Off" }),
-        ("Poster", new[] { "Background", "", "Center", "", "", "", "" }),
-        ("Schallplatte", new[] { "Record", "", "", "", "", "", "" }),
-        ("Segmente", new[] { "", "", "", "", "Segments", "", "" }),
+        ("Klassisch", new[] { "", "", "", "", "", "", "", "" }),
+        ("Schlank", new[] { "None", "", "Center", "", "Line", "", "Off", "" }),
+        ("Poster", new[] { "Background", "", "Center", "", "", "", "", "" }),
+        ("Schallplatte", new[] { "Record", "", "", "", "", "", "", "" }),
+        ("Segmente", new[] { "", "", "", "", "Segments", "", "", "" }),
     };
 
     public static void Apply(FenceConfig c, int preset)

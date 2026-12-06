@@ -101,7 +101,7 @@ Ist die Genre-Erkennung angehakt, werden Spielnamen bzw. Steam-Nummern an Steam 
 
 ### Media-Player
 
-Menü → „Neuer Media-Player“. Zeigt und steuert, was gerade über die Windows-Mediensteuerung läuft, zum Beispiel Spotify, YouTube im Browser oder VLC. Eine Anmeldung ist nicht nötig. Das Aussehen stellst du unter „Haven einrichten…“ aus einzelnen Teilen zusammen oder nimmst eine Vorlage (siehe [Aussehen im Detail](#aussehen-im-detail)).
+Menü → „Neuer Media-Player“. Zeigt und steuert, was gerade über die Windows-Mediensteuerung läuft, zum Beispiel Spotify, YouTube im Browser oder VLC. Eine Anmeldung ist nicht nötig. Unter den Tasten steht ein kleiner Lautstärkeregler für genau das Programm, das gerade spielt; Klick auf das Lautsprechersymbol schaltet es stumm. Das Aussehen stellst du unter „Haven einrichten…“ aus einzelnen Teilen zusammen oder nimmst eine Vorlage (siehe [Aussehen im Detail](#aussehen-im-detail)).
 
 ### Kalender
 
@@ -198,7 +198,7 @@ Unter „Haven einrichten…“ → Aussehen, Tabs per Rechtsklick:
 Auf der Seite Aussehen außerdem:
 
 - **Scrollleiste**: fein, breit, eckig, rund oder unsichtbar, mit eigener Farbe.
-- **Player**: Cover-Form, Anordnung, Textausrichtung, Tasten, Fortschrittsbalken, Interpret und Quelle einzeln. Die Vorlagen Klassisch, Schlank, Poster, Schallplatte und Segmente setzen alles auf einmal.
+- **Player**: Cover-Form, Anordnung, Textausrichtung, Tasten, Fortschrittsbalken, Interpret, Quelle und Lautstärkeregler einzeln. Die Vorlagen Klassisch, Schlank, Poster, Schallplatte und Segmente setzen alles auf einmal.
 - **Balken-Design**: für Systemwerte und Mixer.
 
 ## Deinstallieren

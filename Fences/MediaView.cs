@@ -28,6 +28,7 @@ internal sealed class MediaView : Grid, IDisposable
     const string IconNext = "M0,0 L9,6 L0,12 Z M10,0 H12 V12 H10 Z";
     const string IconPlay = "M1,0 L12,6 L1,12 Z";
     const string IconPause = "M1,0 H4.5 V12 H1 Z M7.5,0 H11 V12 H7.5 Z";
+    const string IconSpeaker = "M0,3.5 H3 L7,0 V11 L3,7.5 H0 Z";
     const string IconNote = "M4,0 H12 V9 A2.5,2 0 1 1 10.5,7.2 V3 H5.5 V10 A2.5,2 0 1 1 4,8.2 Z";
 
     readonly Border _cover = new();
@@ -38,6 +39,14 @@ internal sealed class MediaView : Grid, IDisposable
     readonly Border _track = new() { Background = Brushes.Transparent, Cursor = Cursors.Hand, Height = 14, Margin = new Thickness(0, 2, 0, 2) };
     readonly Border _rail = new() { VerticalAlignment = VerticalAlignment.Center };
     readonly Border _fill = new() { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
+    readonly Border _volTrack = new() { Background = Brushes.Transparent, Cursor = Cursors.Hand, Height = 14, VerticalAlignment = VerticalAlignment.Center };
+    readonly Border _volRail = new() { VerticalAlignment = VerticalAlignment.Center };
+    readonly Border _volFill = new() { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
+    readonly Path _volIcon = Icon(IconSpeaker, 11);
+    readonly Grid _volume = new() { Margin = new Thickness(0, 1, 0, 1), Visibility = Visibility.Collapsed };
+    string? _volId;      // the sound session of the playing program, null if there is none
+    float _volLevel;
+    bool _volMuted, _volDrag;
     readonly Button _prev, _play, _next;
     readonly Path _prevIcon = Icon(IconPrev, 11), _playIcon = Icon(IconPlay, 13), _nextIcon = Icon(IconNext, 11);
     readonly StackPanel _info = new() { VerticalAlignment = VerticalAlignment.Center };
@@ -63,7 +72,7 @@ internal sealed class MediaView : Grid, IDisposable
             TileMode = TileMode.Tile, ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, 8, 10),
             ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, 8, 10),
         };
-        _rail.OpacityMask = _fill.OpacityMask = segments ? cut : null;
+        _rail.OpacityMask = _fill.OpacityMask = _volRail.OpacityMask = _volFill.OpacityMask = segments ? cut : null;
         StyleButtons();
         SetCover(_art);
         LayoutParts();
@@ -118,6 +127,24 @@ internal sealed class MediaView : Grid, IDisposable
         _track.MouseLeftButtonDown += Seek;
         _track.SizeChanged += (_, _) => UpdateProgress();
 
+        var vrail = new Grid();
+        vrail.Children.Add(_volRail);
+        vrail.Children.Add(_volFill);
+        _volTrack.Child = vrail;
+        _volTrack.MouseLeftButtonDown += (_, e) => { _volDrag = true; _volTrack.CaptureMouse(); SetVolume(e); e.Handled = true; };
+        _volTrack.MouseMove += (_, e) => { if (_volDrag) SetVolume(e); };
+        _volTrack.MouseLeftButtonUp += (_, _) => { _volDrag = false; _volTrack.ReleaseMouseCapture(); };
+        _volTrack.SizeChanged += (_, _) => ShowVolume();
+        _volIcon.Margin = new Thickness(0, 0, 8, 0);
+        _volIcon.Cursor = Cursors.Hand;
+        _volIcon.ToolTip = L.T("Klicken: stumm schalten");
+        _volIcon.MouseLeftButtonDown += (_, e) => { ToggleMute(); e.Handled = true; };
+        _volume.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _volume.ColumnDefinitions.Add(new ColumnDefinition());
+        SetColumn(_volTrack, 1);
+        _volume.Children.Add(_volIcon);
+        _volume.Children.Add(_volTrack);
+
         _source.Cursor = Cursors.Hand;
         _source.MouseLeftButtonDown += (_, e) => { NextSource(); e.Handled = true; };
 
@@ -125,10 +152,11 @@ internal sealed class MediaView : Grid, IDisposable
         _info.Children.Add(_artist);
         _info.Children.Add(_track);
         _info.Children.Add(buttons);
+        _info.Children.Add(_volume);
         _info.Children.Add(_source);
 
         foreach (var t in new[] { _title, _artist, _source }) t.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-        foreach (var p in new[] { _prevIcon, _nextIcon, _note }) p.SetResourceReference(Shape.FillProperty, "TextBrush");
+        foreach (var p in new[] { _prevIcon, _nextIcon, _note, _volIcon }) p.SetResourceReference(Shape.FillProperty, "TextBrush");
         _playIcon.SetResourceReference(Shape.FillProperty, "PlayForeground");
         _cover.SetResourceReference(Border.CornerRadiusProperty, "CoverCorner");
         _cover.SetResourceReference(Border.BorderBrushProperty, "ControlBorder");
@@ -139,6 +167,12 @@ internal sealed class MediaView : Grid, IDisposable
         _fill.SetResourceReference(HeightProperty, "ProgressHeight");
         _fill.SetResourceReference(Border.CornerRadiusProperty, "BarCorner");
         _fill.SetResourceReference(Border.BackgroundProperty, "ProgressFill");
+        _volRail.SetResourceReference(HeightProperty, "ProgressHeight");
+        _volRail.SetResourceReference(Border.CornerRadiusProperty, "BarCorner");
+        _volRail.SetResourceReference(Border.BackgroundProperty, "HoverBrush");
+        _volFill.SetResourceReference(HeightProperty, "ProgressHeight");
+        _volFill.SetResourceReference(Border.CornerRadiusProperty, "BarCorner");
+        _volFill.SetResourceReference(Border.BackgroundProperty, "ProgressFill");
 
         Children.Add(_cover);
         Children.Add(_shade);
@@ -148,7 +182,7 @@ internal sealed class MediaView : Grid, IDisposable
         _hole.StrokeThickness = 2;
 
         _tick = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
-        _tick.Tick += (_, _) => UpdateProgress();
+        _tick.Tick += (_, _) => { UpdateProgress(); UpdateVolume(); };
         SizeChanged += (_, _) => LayoutParts();
         IsVisibleChanged += (_, _) => UpdateTimer();
 
@@ -171,7 +205,9 @@ internal sealed class MediaView : Grid, IDisposable
         string shape = _config.PlayerCover, arrange = _config.PlayerArrange;
         bool background = shape == "Background";
         bool wide = arrange switch { "Side" or "Right" => true, "Top" => false, _ => h < 190 || w > h * 1.35 };
-        double size = wide ? Math.Min(h, w * 0.4) : Math.Min(w, h - 132);
+        bool volume = _config.PlayerVolume != "Off" && _volId != null && h >= (background ? 200 : wide ? 128 : 170);
+        _volume.Visibility = volume ? Visibility.Visible : Visibility.Collapsed;
+        double size = wide ? Math.Min(h, w * 0.4) : Math.Min(w, h - 132 - (volume ? 20 : 0));
         bool showCover = shape != "None" && size >= 44 && (!wide || w >= 220);
 
         // back to the neutral state, then apply the parts
@@ -188,7 +224,7 @@ internal sealed class MediaView : Grid, IDisposable
 
         foreach (var text in new[] { _title, _artist, _source })
             if (background) text.Foreground = Brushes.White; else text.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-        foreach (var path in new[] { _prevIcon, _nextIcon })
+        foreach (var path in new[] { _prevIcon, _nextIcon, _volIcon })
             if (background) path.Fill = Brushes.White; else path.SetResourceReference(Shape.FillProperty, "TextBrush");
 
         var align = _config.PlayerText switch
@@ -294,6 +330,7 @@ internal sealed class MediaView : Grid, IDisposable
         _session.TimelinePropertiesChanged += OnTimeline;
         LoadMedia();
         UpdatePlayback();
+        UpdateVolume();
     }
 
     void Detach()
@@ -332,6 +369,7 @@ internal sealed class MediaView : Grid, IDisposable
         _prev.IsEnabled = _play.IsEnabled = _next.IsEnabled = false;
         UpdateProgress();
         UpdateTimer();
+        UpdateVolume();
     }
 
     async void LoadMedia()
@@ -428,6 +466,48 @@ internal sealed class MediaView : Grid, IDisposable
         _fill.Width = _track.ActualWidth * part;
     }
 
+    // ---------------------------------------------------------------- volume of the playing program
+
+    /// <summary>Looks up the sound session of the program that plays; the slider follows what the mixer says.</summary>
+    void UpdateVolume()
+    {
+        if (_disposed || _volDrag) return;
+        string? before = _volId;
+        if (_config.PlayerVolume == "Off" || _session == null) _volId = null;
+        else if (Audio.ForApp(_session.SourceAppUserModelId) is { } v) (_volId, _volLevel, _volMuted) = v;
+        else _volId = null;
+        if ((before == null) != (_volId == null)) LayoutParts();
+        ShowVolume();
+    }
+
+    void ShowVolume()
+    {
+        _volFill.Width = Math.Max(0, _volTrack.ActualWidth * _volLevel);
+        _volIcon.Opacity = _volMuted ? 0.35 : 1;
+        _volFill.Opacity = _volMuted ? 0.35 : 1;
+    }
+
+    void SetVolume(MouseEventArgs e)
+    {
+        if (_volId == null || _volTrack.ActualWidth <= 0) return;
+        float level = (float)Math.Clamp(e.GetPosition(_volTrack).X / _volTrack.ActualWidth, 0, 1);
+        if (Math.Abs(level - _volLevel) < 0.01f && !_volMuted) return;
+        _volLevel = level;
+        _volMuted = false;
+        try { Audio.Set(_volId, level, false); }
+        catch (Exception ex) { Log.Error(ex); }
+        ShowVolume();
+    }
+
+    void ToggleMute()
+    {
+        if (_volId == null) return;
+        _volMuted = !_volMuted;
+        try { Audio.Set(_volId, null, _volMuted); }
+        catch (Exception ex) { Log.Error(ex); }
+        ShowVolume();
+    }
+
     async void Seek(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
@@ -511,6 +591,7 @@ internal sealed class MediaView : Grid, IDisposable
         _disposed = true;
         _tick.Stop();
         Detach();
+        _volTrack.ReleaseMouseCapture();
         if (_manager != null)
         {
             _manager.CurrentSessionChanged -= OnCurrentChanged;

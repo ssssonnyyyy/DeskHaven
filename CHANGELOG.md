@@ -2,6 +2,12 @@
 
 [English below](#changes-english)
 
+## Unveröffentlicht
+
+### Neu
+
+- **Media-Player mit Lautstärke**: ein kleiner Regler unter den Tasten ändert die Lautstärke genau des Programms, das gerade spielt (Spotify, Browser, VLC …). Klick auf das Lautsprechersymbol schaltet es stumm. Abschaltbar unter „Haven einrichten…“.
+
 ## 0.2.1 – 4. Dezember 2026
 
 ### Behoben
@@ -119,6 +125,12 @@ Version 0.1.7 wurde nicht veröffentlicht; alles daraus steckt in 0.1.8.
 ---
 
 # Changes (English)
+
+## Unreleased
+
+### New
+
+- **Media player with volume**: a small slider below the buttons changes the volume of exactly the program that is playing (Spotify, browser, VLC …). A click on the speaker icon mutes it. Can be turned off under "Set up haven…".
 
 ## 0.2.1 – December 4, 2026
 

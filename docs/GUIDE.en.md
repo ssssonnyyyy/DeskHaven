@@ -101,7 +101,7 @@ If genre detection is checked, game names or Steam IDs are sent to Steam and Ste
 
 ### Media player
 
-Menu → “New media player”. Shows and controls whatever runs through the Windows media controls, for example Spotify, YouTube in the browser or VLC. No sign-in needed. Build its look from single parts under “Set up haven…”, or take a preset (see [look in detail](#look-in-detail)).
+Menu → “New media player”. Shows and controls whatever runs through the Windows media controls, for example Spotify, YouTube in the browser or VLC. No sign-in needed. Below the buttons a small volume slider controls just the program that is playing; a click on the speaker icon mutes it. Build its look from single parts under “Set up haven…”, or take a preset (see [look in detail](#look-in-detail)).
 
 ### Calendar
 
@@ -198,7 +198,7 @@ Under “Set up haven…” → Appearance; tabs by right-click:
 Also on the Appearance page:
 
 - **Scroll bar**: fine, wide, square, round or invisible, in a color of your choice.
-- **Player**: cover shape, arrangement, text alignment, buttons, progress bar, artist and source one by one. The presets Classic, Slim, Poster, Record and Segments set them all at once.
+- **Player**: cover shape, arrangement, text alignment, buttons, progress bar, artist, source and volume slider one by one. The presets Classic, Slim, Poster, Record and Segments set them all at once.
 - **Bar style**: for system values and the mixer.
 
 ## Uninstall
